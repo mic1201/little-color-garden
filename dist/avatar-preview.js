@@ -1,5 +1,5 @@
 import {AVATAR_W, AVATAR_H, drawAvatar, drawWardrobeItem, itemById, makeAvatarInk, restoreOutfit, wardrobe} from './avatar-art.js';
-import {STAGE_W, STAGE_H, loadArtwork, loadSticker, patrolPose, renderStage, sceneById, scenes, stageToPicture, withinFrame} from './avatar-stage.js';
+import {STAGE_W, STAGE_H, loadArtwork, loadSticker, patrolPose, renderStage, sceneById, scenes, stageDescription, stageToPicture, withinFrame} from './avatar-stage.js';
 import {stickerArt, stickerById, stickerIcon, stickers} from './reward-stickers.js';
 
 const $ = selector => document.querySelector(selector);
@@ -103,6 +103,7 @@ function wear(piece) {
   slot = piece.slot;
   updateWardrobe();
   updatePortrait();
+  updateMotionCaption();
   save();
   $('#announcement').textContent = `已穿戴${piece.name}。`;
 }
@@ -141,6 +142,7 @@ $('#take-off').onclick = () => {
   delete current().equipped[slot];
   updateWardrobe();
   updatePortrait();
+  updateMotionCaption();
   save();
 };
 
@@ -204,6 +206,7 @@ for(const button of chooser.querySelectorAll('[data-person]')) {
     pointer=null;
     updatePortrait();
     updateWardrobe();
+    updateMotionCaption();
     save();
     chooser.close();
   };
@@ -223,15 +226,19 @@ function updateStageControls() {
   pause.setAttribute('aria-label',label);
   pause.title=label;
   pause.querySelector('span').textContent=playing?'Ⅱ':'▶';
-  const caption = inside ? scene.action + '。' : '作畫時，主角沿著框外散步和攀爬。';
-  $('#stage-caption').textContent = caption;
-  stage.setAttribute('aria-label',caption);
+  updateMotionCaption();
   const chest=$('#open-chest');
   chest.disabled=!inside || opening || !art;
   chest.textContent=opening?'開啟中…':chestOpened?'再抽一次':'開寶箱';
   $('#treasure-caption').textContent = inside ? '有機會抽到畫布貼紙或主角穿搭。' : '切到「完成後」就能開寶箱。';
   drawChest(chestOpened);
   schedule();
+}
+
+function updateMotionCaption() {
+  const caption=stageDescription(scene,current().equipped,inside);
+  $('#stage-caption').textContent=caption;
+  stage.setAttribute('aria-label',caption);
 }
 
 function restartClock() {
@@ -389,7 +396,7 @@ async function placeSticker(id,x,y) {
       return;
     }
   }
-  stageStickers.get(placedScene).push({id,...stageToPicture(x,y)});
+  stageStickers.get(placedScene).push({id,...stageToPicture(x,y,placedScene)});
   $('#announcement').textContent='貼紙已放到畫布上。';
   schedule();
 }

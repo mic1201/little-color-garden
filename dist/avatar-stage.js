@@ -10,7 +10,12 @@ export const STAGE_W = 960;
 export const STAGE_H = 620;
 export const frame = {x:134,y:112,width:692,height:405};
 const picture = {x:215,y:66,scale:.53};
+const rabbitPicture = {x:290,y:168,scale:.38};
 const TRACK = {left:79,right:881,top:105,bottom:603};
+
+function pictureFor(sceneId) {
+  return sceneId==='rabbit-clean' ? rabbitPicture : picture;
+}
 
 export const scenes = [
   {id:'rabbit-clean', label:'長耳兔兔', icon:'🐰', paper:'#fdf6ed', mat:'#e2e7da',
@@ -28,6 +33,7 @@ const smooth = p => {const u=unit(p);return u*u*(3-2*u);};
 const sine = (t,speed) => Math.sin(t*speed*Math.PI*2);
 const arc = p => 4 * unit(p) * (1 - unit(p));
 const fract = n => n-Math.floor(n);
+const enterDuration = 1.18;
 const backdrops = new Map();
 function canvas(width = ORIGINAL_PAPER.width, height = ORIGINAL_PAPER.height) {
   const c = document.createElement('canvas');
@@ -75,15 +81,38 @@ export function loadSticker(id, art) {
   return image.decode().then(() => ({id,image})).finally(() => URL.revokeObjectURL(url));
 }
 
-export function stageToPicture(x,y) {
-  return {x:(x-picture.x)/picture.scale, y:(y-picture.y)/picture.scale};
+export function stageToPicture(x,y,sceneId) {
+  const layout=pictureFor(sceneId);
+  return {x:(x-layout.x)/layout.scale, y:(y-layout.y)/layout.scale};
 }
 
 export function withinFrame(x,y) {
   return x>frame.x && x<frame.x+frame.width && y>frame.y && y<frame.y+frame.height;
 }
 
+const wingRoute = [
+  [0,79,603,0,0,1],
+  [.32,79,592,.6,-.08,1],
+  [2.65,79,105,1,-.21,1],
+  [3.08,151,102,1,.07,1],
+  [6.11,881,102,1,-.08,1],
+  [8.63,881,573,1,.19,1],
+  [9.09,834,600,.89,.04,-1],
+  [11.94,79,603,0,0,-1]
+];
+
+function outsideFlight(t) {
+  const time=t % wingRoute.at(-1)[0];
+  const next=wingRoute.findIndex(([end])=>end>time);
+  const [start,x,y,air,lean,face]=wingRoute[next-1];
+  const [end,toX,toY,toAir,toLean]=wingRoute[next];
+  const p=unit((time-start)/(end-start));
+  return {x:lerp(x,toX,p),y:lerp(y,toY,p),airborne:lerp(air,toAir,p),
+    lean:lerp(lean,toLean,p),face,stride:.13*sine(t,2),size:.29,gait:'flight'};
+}
+
 export function patrolPose(t, gear) {
+  if(gear.bag==='wingpack') return outsideFlight(t);
   const walk = 5.6, climb = 3.6, loop = (walk+climb)*2;
   const phase = (t+.74) % loop;
   const spring = gear.shoes === 'spring';
@@ -97,24 +126,70 @@ export function patrolPose(t, gear) {
   return {x:TRACK.left,y:lerp(TRACK.top,TRACK.bottom,(phase-2*walk-climb)/climb),face:1,lean:.19,stride:gait*.9,climb:.92,gait:'climb'};
 }
 
-function landmark(part,t,x,y) {
+function landmark(part,t,x,y,layout=picture) {
   const at=transformSticker(part,{x,y},t);
-  return {x:picture.x+at.x*picture.scale,y:picture.y+at.y*picture.scale,angle:at.angle};
+  return {x:layout.x+at.x*layout.scale,y:layout.y+at.y*layout.scale,angle:at.angle};
 }
 
 function mixPosition(a,b,progress) {
   return {x:lerp(a.x,b.x,progress),y:lerp(a.y,b.y,progress)};
 }
 
-function insidePose(t, entry, scene, part, gear) {
+function flightOverPicture(t, loop, ground, scene, part) {
+  const coordinates = scene.id==='sea-turtle-clean' ? [530,423] : scene.id==='longneck-clean' ? [590,353] : [570,405];
+  const focus=landmark(part,t,...coordinates,pictureFor(scene.id));
+  const phase=loop%6.6;
+  const p=unit((phase-.16)/5.9);
+  const rise=Math.sin(Math.PI*p)**1.05;
+  const orbit=Math.sin(p*Math.PI*2);
+  const forward=phase<3.35 ? ground.x<focus.x : ground.x>=focus.x;
+  return {
+    x:lerp(ground.x,focus.x,rise)+108*orbit*rise,
+    y:ground.y-(171+19*orbit)*rise,
+    shadowY:ground.y, airborne:unit(rise*2), size:.35,
+    face:forward?1:-1, lean:.24*orbit*rise, stride:.24*sine(t,1.58),
+    wave:rise>.82?.86:0, gait:'flight'
+  };
+}
+
+function hopWithRabbit(t, loop, ground, part, gear, shoes) {
+  const foot=landmark(part,t,376,793,rabbitPicture);
+  const previous=landmark(part,Math.max(0,t-.026),376,793,rabbitPicture);
+  const lift=Math.max(0,rabbitPicture.y+793*rabbitPicture.scale-foot.y);
+  const bounce=unit(lift/41);
+  const approach=smooth(loop/.46);
+  const goingLeft=foot.x<previous.x-.03;
+  const pairX=foot.x-61;
+  const pairY=ground.y-lift*shoes;
+  const wearingWings=gear.bag==='wingpack';
+  const flightPhase=unit(((loop%7.8)-2.55)/4.47);
+  const rise=wearingWings?Math.sin(Math.PI*flightPhase)**1.1:0;
+  return {
+    x:lerp(ground.x,pairX,approach)+rise*(230+56*Math.sin(Math.PI*2*flightPhase)),
+    y:lerp(ground.y,pairY,approach)-145*rise,
+    face:rise>.1&&flightPhase<.62?1:goingLeft?-1:1,
+    lean:rise>.08 ? .18*rise : (goingLeft?-.15:.12)*bounce,
+    stride:rise>.08?.2*sine(t,1.7):.82*bounce,
+    wave:.74*bounce, crouch:bounce>0?.1:.5,
+    airborne:unit(rise*2), shadowY:ground.y, size:.345+.022*bounce, gait:rise>.08?'flight':'hop'
+  };
+}
+
+export function insidePose(t, entry, scene, part, gear) {
   const ground = scene.id==='sea-turtle-clean' ? {x:653,y:462} : scene.id==='longneck-clean' ? {x:415,y:477} : {x:347,y:467};
   const jump = gear.shoes==='spring' ? 1.35 : gear.shoes==='rabbitslippers' ? 1.17 : gear.shoes==='boot' ? .87 : 1;
-  if(t<1.18) {
-    const p = smooth(t/1.18);
+  const wing=gear.bag==='wingpack';
+  if(t<enterDuration) {
+    const p = smooth(t/enterDuration);
     const toward = ground.x > entry.x ? 1 : -1;
-    return {...mixPosition(entry,ground,p),face:toward,stride:sine(t,3.05),gait:'run',size:.33};
+    const pos=mixPosition(entry,ground,p);
+    const air=wing ? arc(p) : 0;
+    return {...pos,y:pos.y-48*air,face:toward,stride:sine(t,wing?1.4:3.05),
+      airborne:air, lean:wing?.15*air:0, gait:wing?'flight':'run',size:.33};
   }
-  const loop=t-1.18;
+  const loop=t-enterDuration;
+  if(scene.id==='rabbit-clean' && gear.hat==='rabbit-ears') return hopWithRabbit(t,loop,ground,part,gear,jump);
+  if(wing) return flightOverPicture(t,loop,ground,scene,part);
   if(scene.id==='sea-turtle-clean') {
     const phase=loop%6.6;
     const shell = landmark(part,t,528,394);
@@ -139,13 +214,22 @@ function insidePose(t, entry, scene, part, gear) {
       stride:sine(t,2.05)*.85,climb:phase>.84&&phase<3.19?.96:0,wave:phase>3.18&&phase<4.96?1:0,
       size:.34,gait:phase>3.18&&phase<4.96?'wave':'climb'};
   }
-  const rabbit = landmark(part,t,366,764);
+  const rabbit = landmark(part,t,366,764,rabbitPicture);
   const rhythm = (t+.55)%1.05;
   const hop = arc(unit((rhythm-.16)/.72));
   const approach=smooth(loop/.72);
   return {x:lerp(ground.x,rabbit.x-63+13*sine(loop,.36),approach),y:lerp(ground.y,476-63*hop*jump,approach),
     face:1,stride:.71*sine(t,1.35),wave:.58*hop,crouch:.65*Math.max(0,sine(t,1.9)),
     size:.34+hop*.018,gait:'hop'};
+}
+
+export function stageDescription(scene, gear, inside) {
+  const wing=gear.bag==='wingpack';
+  if(!inside) return wing ? '拍動翅膀，沿著畫框外飛一圈。' : '作畫時，主角沿著框外散步和攀爬。';
+  if(scene.id==='rabbit-clean' && gear.hat==='rabbit-ears') {
+    return wing ? '和兔兔一起起跳、落地，再拍翅升空。' : '戴上兔耳帽，跟兔兔同步起跳、落地。';
+  }
+  return wing ? `飛進畫框，繞過${scene.label}再落地。` : scene.action + '。';
 }
 
 function ellipse(ctx,x,y,rx,ry,color) {
@@ -188,9 +272,17 @@ function drawActor(ctx, player, gear, ink, pose, t, outside) {
   const size=pose.size ?? .326;
   const high=pose.gait==='hop' || pose.gait==='ride';
   const wing=gear.bag==='wingpack';
-  const featherLift=wing && (high || pose.gait==='walk') ? 3+3*sine(t,2.9) : 0;
-  if (!pose.climb) ellipse(ctx,pose.x,pose.y+2,26*(high?.84:1),4.3,'#263d4b27');
-  ctx.translate(pose.x,pose.y-featherLift);
+  const air=pose.airborne ?? 0;
+  if(air>.08) {
+    if(pose.shadowY!==undefined) ellipse(ctx,pose.x,pose.shadowY+2,26-10*air,3.6,'#263d4b21');
+    const direction=pose.face??1;
+    for(let i=1;i<=3;i++) {
+      const shimmer=.74+.22*sine(t,2+i*.25);
+      ellipse(ctx,pose.x-direction*(25+i*10),pose.y+8+i*5,
+        (4.8-i*.7)*shimmer,(4.8-i*.7)*shimmer,'#fff7d1b0');
+    }
+  } else if (!pose.climb) ellipse(ctx,pose.x,pose.y+2,26*(high?.84:1),4.3,'#263d4b27');
+  ctx.translate(pose.x,pose.y);
   ctx.rotate(pose.lean ?? 0);
   ctx.scale((pose.face??1)*size,size);
   ctx.translate(-122,-280);
@@ -199,10 +291,10 @@ function drawActor(ctx, player, gear, ink, pose, t, outside) {
   const steps=gear.pants==='jogger'?1.16:gear.pants==='denim'||gear.pants==='berryoveralls'?.84:1;
   const waving=(pose.wave??0)*(gear.gloves==='pawglove'?1.22:gear.gloves?1.11:1);
   drawAvatar(ctx,player,gear,ink,{
-    ...pose, stride:(pose.stride??0)*packWeight*steps,wave:waving,
+    ...pose, stride:(pose.stride??0)*packWeight*steps,wave:waving,glide:.93*air,
     climb:(pose.climb??0)*(gear.gloves==='mitten'?.88:gear.gloves==='swim'?1.11:1),
     bagSwing:.29*sine(t,2.1)*(gear.bag==='moon'?1.22:gear.bag==='carrotsling'?1.04:.77),
-    flap:wing?sine(t,3.25)*(high?1.18:.79):0,
+    flap:wing?sine(t,3.25)*(.57+.83*air):0,
     earBounce:gear.hat==='rabbit-ears'?sine(t,2.15)*(high?1:.66):0,
     headTilt:sine(t,1.1)*(gear.hat==='sunhat'?.13:gear.hat==='cap'?.078:.045),
     blink:fract(t*.313)>.974,
@@ -229,9 +321,10 @@ export function renderStage(ctx, scene, art, t, inside, entry, person, gear, ink
   ctx.fillStyle=scene.paper;
   ctx.fillRect(frame.x,frame.y,frame.width,frame.height);
   if(art) {
+    const layout=pictureFor(scene.id);
     ctx.save();
-    ctx.translate(picture.x,picture.y);
-    ctx.scale(picture.scale,picture.scale);
+    ctx.translate(layout.x,layout.y);
+    ctx.scale(layout.scale,layout.scale);
     if(inside) drawMotionScene(ctx, art.animation, t);
     else ctx.drawImage(art.partial,0,0);
     for(const sticker of stickers) {
