@@ -6,49 +6,72 @@ const HAIR = '#624236';
 const WHITE = '#fff9ec';
 
 const item = (id, name, color, trim) => ({id, name, color, trim});
+const bag = (style, ...details) => ({...item(...details), style});
 export const wardrobe = [
   {slot:'top', name:'上衣', icon:'👕', items:[
     item('sailor','帆船條紋','#81c8e1','#fff7e7'),
     item('sprout','嫩芽口袋','#87c6a0','#ffe18a'),
-    item('hoodie','莓果帽Ｔ','#e48ba8','#f9d3de')
+    item('hoodie','莓果帽Ｔ','#e48ba8','#f9d3de'),
+    item('cloudtee','棉花雲朵衫','#e8a6be','#f9f6ef'),
+    item('bearcape','小熊斗篷','#dda876','#fcdfaa')
   ]},
   {slot:'pants', name:'褲子', icon:'👖', items:[
     item('denim','星星牛仔褲','#769bc9','#e1f2fe'),
     item('shorts','陽光短褲','#edb86c','#fff2b5'),
-    item('jogger','紫芋運動褲','#aa95d4','#f4def9')
+    item('jogger','紫芋運動褲','#aa95d4','#f4def9'),
+    item('berryoveralls','草莓吊帶褲','#e291a8','#ffe4c0'),
+    item('moonpants','月亮口袋褲','#8292ca','#ffe297')
   ]},
   {slot:'hat', name:'帽子', icon:'🧢', items:[
     item('cap','藍天棒球帽','#74b9ea','#fff1b5'),
     item('sunhat','向日葵草帽','#f3c565','#df805f'),
-    item('beanie','梅子毛帽','#b681d3','#edc7f9')
+    item('beanie','梅子毛帽','#b681d3','#edc7f9'),
+    item('rabbit-ears','兔耳帽','#bba6e5','#ffb8cc'),
+    item('bearhat','小熊圓耳帽','#d4a375','#ffe2ab')
   ]},
   {slot:'neck', name:'項鍊', icon:'📿', items:[
     item('star','星星項鍊','#ffcf5b','#ab7147'),
     item('heart','愛心墜飾','#ec91b2','#dc9c57'),
-    item('leaf','嫩葉項鍊','#8bd0a8','#759b83')
+    item('leaf','嫩葉項鍊','#8bd0a8','#759b83'),
+    item('cloudbell','雲朵鈴鐺','#e3f2fb','#83b7d1'),
+    item('fishneck','小魚項鍊','#83d0c1','#4e9f88')
   ]},
   {slot:'gloves', name:'手套', icon:'🧤', items:[
     item('mitten','柑橘連指手套','#f4a966','#ffd68f'),
     item('swim','薄荷划水手套','#79cdbf','#d8fcf0'),
-    item('flower','花瓣手套','#eaa0bc','#fff0a3')
+    item('flower','花瓣手套','#eaa0bc','#fff0a3'),
+    item('pawglove','貓咪肉球手套','#c6b7dc','#f092ab'),
+    item('duckglove','小鴨手套','#f9d06e','#ed9a5b')
   ]},
   {slot:'shoes', name:'鞋子', icon:'👟', items:[
     item('sneaker','海風球鞋','#6ebdd1','#d6f2f8'),
     item('boot','紅莓雨靴','#e67986','#ffccd1'),
-    item('spring','彈簧跳跳鞋','#a996df','#ffe58c')
+    item('spring','彈簧跳跳鞋','#a996df','#ffe58c'),
+    item('rabbitslippers','兔兔拖鞋','#f3d7e5','#e990af'),
+    item('star-skates','星光溜冰鞋','#84c9d1','#f9e396')
   ]},
-  {slot:'pack', name:'後背包', icon:'🎒', items:[
-    item('picnic','蜂蜜野餐包','#efb557','#ffe4a3'),
-    item('space','小星球背包','#7b9ac9','#c6dbf9'),
-    item('berries','草莓旅行包','#e78699','#ffc3d0')
-  ]},
-  {slot:'sling', name:'斜背包', icon:'👜', items:[
-    item('cloud','小雲朵斜背包','#e0f0fa','#8ccde8'),
-    item('apple','蘋果斜背包','#ef7c85','#9fd299'),
-    item('moon','月亮斜背包','#f2c965','#fff0aa')
+  {slot:'bag', name:'包包', icon:'🎒', items:[
+    bag('back','wingpack','天使翅膀背包','#f5e9fa','#bd9eda'),
+    bag('sling','carrotsling','小兔胡蘿蔔斜背包','#f6a374','#83bd98'),
+    bag('back','picnic','蜂蜜野餐包','#efb557','#ffe4a3'),
+    bag('back','space','小星球背包','#7b9ac9','#c6dbf9'),
+    bag('back','berries','草莓旅行包','#e78699','#ffc3d0'),
+    bag('sling','cloud','小雲朵斜背包','#e0f0fa','#8ccde8'),
+    bag('sling','apple','蘋果斜背包','#ef7c85','#9fd299'),
+    bag('sling','moon','月亮斜背包','#f2c965','#fff0aa')
   ]}
 ];
 export const itemById = new Map(wardrobe.flatMap(({slot, items}) => items.map(piece => [piece.id, {...piece, slot}])));
+
+export function restoreOutfit(saved) {
+  const outfit = {};
+  for (const {slot} of wardrobe) {
+    const choices = slot === 'bag' ? [saved?.bag, saved?.sling, saved?.pack] : [saved?.[slot]];
+    const id = choices.find(candidate => itemById.get(candidate)?.slot === slot);
+    if (id) outfit[slot] = id;
+  }
+  return outfit;
+}
 
 const bodyPath = 'M96 140Q106 135 114 135H127Q140 136 145 141L160 154 153 174 146 172 151 209Q123 216 89 209L94 173 86 175 79 157Z';
 const facePath = 'M77 74Q81 46 120 42Q160 42 164 76V96Q161 126 128 133Q93 137 79 109Z';
@@ -105,6 +128,23 @@ function star(ctx,x,y,r,color) {
   ctx.fill(path);
 }
 
+function cloud(ctx,x,y,color) {
+  ctx.save();
+  ctx.translate(x,y);
+  paint(ctx,'M-13 5Q-17-1-10-5Q-9-12-2-9Q1-14 7-8Q13-8 15-2Q18 7 7 8H-8Z',color,LINE,2.1);
+  ctx.restore();
+}
+
+function bearFace(ctx,x,y,color,trim) {
+  oval(ctx,x-8,y-7,4.6,4.6,color,LINE,1.8);
+  oval(ctx,x+8,y-7,4.6,4.6,color,LINE,1.8);
+  oval(ctx,x,y,10,8.5,color,LINE,1.8);
+  oval(ctx,x,y+3,4.3,3,trim);
+  oval(ctx,x-3.9,y-1.3,1.1,1.3,LINE);
+  oval(ctx,x+3.9,y-1.3,1.1,1.3,LINE);
+  oval(ctx,x,y+1,1.5,1.1,LINE);
+}
+
 function paintMarks(ctx,d,ink) {
   if (!ink) return;
   ctx.save();
@@ -113,7 +153,7 @@ function paintMarks(ctx,d,ink) {
   ctx.restore();
 }
 
-function drawTop(ctx,piece,person,ink) {
+function drawTop(ctx,piece,person,ink,flutter=0) {
   const fill = piece?.color ?? (person === 'girl' ? '#b7a7e2' : '#88c6b7');
   const trim = piece?.trim ?? '#fff7e7';
   paint(ctx,bodyPath,fill,null);
@@ -133,12 +173,28 @@ function drawTop(ctx,piece,person,ink) {
     paint(ctx,'M127 169H143V182Q135 190 127 182Z',trim,LINE,2.1);
     line(ctx,'M135 178V166Q128 160 129 157Q137 156 137 166Q139 159 145 162Q144 169 137 169', '#46785f', 2.2);
   }
+  if (piece?.id === 'cloudtee') {
+    cloud(ctx,120,174,'#fff9ef');
+    oval(ctx,117,177,1.6,1.6,'#d99caf');
+    oval(ctx,125,175,1.6,1.6,'#d99caf');
+  }
+  if (piece?.id === 'bearcape') {
+    ctx.save();
+    ctx.translate(120,142);
+    ctx.rotate(flutter * .08);
+    ctx.translate(-120,-142);
+    paint(ctx,'M98 140Q114 147 120 153Q126 146 141 140Q157 143 166 176Q143 188 122 169Q98 188 75 176Q82 151 98 140Z',trim);
+    line(ctx,'M82 175Q99 181 116 167M128 168Q144 181 160 175','#cb896a',2.6);
+    bearFace(ctx,121,161,fill,WHITE);
+    ctx.restore();
+  }
   paintMarks(ctx,bodyPath,ink);
   line(ctx,bodyPath);
 }
 
 function legPath(cx,y,piece) {
-  const bottom = y + (piece?.id === 'denim' || piece?.id === 'jogger' ? 55 : 27);
+  const length = {denim:55,jogger:55,berryoveralls:46,moonpants:50}[piece?.id] ?? 27;
+  const bottom = y + length;
   return `M${cx-15} ${y}L${cx+14} ${y} ${cx+12} ${bottom}Q${cx} ${bottom+6} ${cx-13} ${bottom}Z`;
 }
 
@@ -154,9 +210,28 @@ function drawPantsLeg(ctx,cx,y,piece,person,ink) {
     line(ctx,`M${cx-8} ${y+7}V${y+49}`,trim,3);
   } else if(piece?.id==='shorts') {
     line(ctx,`M${cx-11} ${y+22}H${cx+12}`,trim,4);
+  } else if(piece?.id==='berryoveralls') {
+    line(ctx,`M${cx-10} ${y+40}H${cx+11}`,trim,3);
+    for(const [dx,dy] of [[-6,14],[4,21],[-2,29],[7,34]]) oval(ctx,cx+dx,y+dy,1.4,2,trim);
+  } else if(piece?.id==='moonpants') {
+    paint(ctx,`M${cx-9} ${y+18}H${cx+8}V${y+31}Q${cx} ${y+37} ${cx-9} ${y+31}Z`,'#687eaf',LINE,1.8);
+    oval(ctx,cx,y+25,5.5,5.5,trim);
+    oval(ctx,cx+2.7,y+23,4,4,'#687eaf');
   }
   paintMarks(ctx,d,ink);
   line(ctx,d);
+}
+
+function drawSuspenders(ctx,pants,ink) {
+  if(pants?.id!=='berryoveralls') return;
+  const bib='M96 145H103L108 178H133L139 145H146L142 182V210Q121 216 98 209V182Z';
+  paint(ctx,bib,pants.color,LINE,2.6);
+  oval(ctx,105,182,3.8,3.8,pants.trim,LINE,1.6);
+  oval(ctx,136,182,3.8,3.8,pants.trim,LINE,1.6);
+  paint(ctx,'M111 192Q118 187 128 192Q126 206 120 208Q114 207 111 192Z','#f2afbb',LINE,1.6);
+  line(ctx,'M115 192Q116 186 120 190Q123 185 125 192','#56987b',2.4);
+  paintMarks(ctx,bib,ink);
+  line(ctx,bib,LINE,2.6);
 }
 
 function drawShoe(ctx,x,y,piece) {
@@ -168,6 +243,19 @@ function drawShoe(ctx,x,y,piece) {
   if (piece?.id==='sneaker') line(ctx,`M${x+1} ${y-6}H${x+9}M${x+3} ${y-2}H${x+12}`,WHITE,2.5);
   if (piece?.id==='spring') line(ctx,`M${x-4} ${y}l5-7 5 7 5-7 `,trim,2.7);
   if (piece?.id==='boot') line(ctx,`M${x-8} ${y-14}H${x+7}`,trim,3.3);
+  if (piece?.id==='rabbitslippers') {
+    oval(ctx,x+13,y-8,3,7,fill,LINE,1.7);
+    oval(ctx,x+20,y-9,3,7.5,fill,LINE,1.7);
+    oval(ctx,x+17,y-3,7.7,4.8,fill,LINE,1.7);
+    oval(ctx,x+14.4,y-4,1.05,1.15,LINE);
+    oval(ctx,x+19.7,y-4,1.05,1.15,LINE);
+    oval(ctx,x+17.4,y-1.8,1.4,1,trim);
+  }
+  if (piece?.id==='star-skates') {
+    star(ctx,x+11,y-1,6,trim);
+    oval(ctx,x-4,y+13,4.3,4.3,trim,LINE,2);
+    oval(ctx,x+16,y+13,4.3,4.3,trim,LINE,2);
+  }
 }
 
 function drawGlove(ctx,x,y,piece) {
@@ -183,10 +271,17 @@ function drawGlove(ctx,x,y,piece) {
     oval(ctx,x,y,2.4,2.4,'#e18c5b');
   } else if(piece.id==='swim') {
     line(ctx,`M${x-6} ${y+3}q3-5 6 0t6 0`,piece.trim,2);
+  } else if(piece.id==='pawglove') {
+    oval(ctx,x,y+5,5,3.6,piece.trim);
+    for (const [dx,dy] of [[-6,0],[-2.1,-3],[2.4,-3],[6.1,0]]) oval(ctx,x+dx,y+dy,1.5,2,piece.trim);
+  } else if(piece.id==='duckglove') {
+    oval(ctx,x+4.3,y+3.6,4.8,2.4,piece.trim,LINE,1.4);
+    oval(ctx,x-2.6,y-.5,1.4,1.9,LINE);
+    oval(ctx,x+2.8,y-.5,1.4,1.9,LINE);
   }
 }
 
-function drawHat(ctx,piece) {
+function drawHat(ctx,piece,wiggle=0) {
   if (!piece) return;
   const {id,color,trim} = piece;
   if (id==='cap') {
@@ -197,6 +292,27 @@ function drawHat(ctx,piece) {
     paint(ctx,'M79 65Q84 36 109 35H135Q153 39 160 65Q191 69 192 77Q182 94 120 90Q66 90 55 79Q58 70 79 65Z',color);
     line(ctx,'M78 66Q120 79 162 66',trim,7);
     oval(ctx,151,68,7,7,'#fff4c4',LINE,2.2);
+  } else if(id==='rabbit-ears') {
+    for(const [x,side] of [[101,-1],[140,1]]) {
+      ctx.save();
+      ctx.translate(x,61);
+      ctx.rotate(side*.17+wiggle*(side<0?.17:.24));
+      paint(ctx,'M-10 0Q-16-14-13-36Q-10-63 0-60Q14-58 12-37Q13-15 10 0Z',color);
+      oval(ctx,0,-34,5,17,trim);
+      ctx.restore();
+    }
+    paint(ctx,'M74 79Q75 49 120 46Q164 47 167 77Q155 88 120 88Q91 87 74 79Z',color);
+    line(ctx,'M79 76Q119 86 161 76',trim,4.6);
+    oval(ctx,114,69,1.6,2,LINE);
+    oval(ctx,125,69,1.6,2,LINE);
+    paint(ctx,'M117 74Q120 71 123 74L120 77Z',trim,LINE,1.3);
+  } else if(id==='bearhat') {
+    for(const x of [86,155]) {
+      oval(ctx,x,50,12,12,color,LINE);
+      oval(ctx,x,50,5.6,5.6,trim);
+    }
+    paint(ctx,'M73 80Q71 51 119 45Q164 47 170 79Q150 88 121 88Q91 87 73 80Z',color);
+    bearFace(ctx,121,70,color,trim);
   } else {
     paint(ctx,'M75 76V65Q78 32 118 31Q156 29 166 66V77Q135 89 75 76Z',color);
     paint(ctx,'M74 66Q120 75 166 65L169 79Q119 92 72 79Z',trim);
@@ -210,12 +326,39 @@ function drawNecklace(ctx,piece) {
   line(ctx,'M102 143Q106 161 120 170Q134 163 139 143',piece.trim,3.8);
   if(piece.id==='star') star(ctx,120,172,10,piece.color);
   else if(piece.id==='heart') paint(ctx,'M120 183Q101 170 111 165Q117 161 120 169Q124 161 129 165Q138 170 120 183Z',piece.color,LINE,2.1);
-  else paint(ctx,'M114 179Q105 167 130 164Q133 180 114 179Z',piece.color,LINE,2.2);
+  else if(piece.id==='cloudbell') {
+    cloud(ctx,120,171,piece.color);
+    oval(ctx,120,182,2.6,3,'#ffcd62',LINE,1.4);
+  } else if(piece.id==='fishneck') {
+    paint(ctx,'M125 171L132 164V180L124 175Q116 184 106 174Q115 163 125 171Z',piece.color,LINE,2.1);
+    oval(ctx,112,172,1.5,1.5,LINE);
+  } else paint(ctx,'M114 179Q105 167 130 164Q133 180 114 179Z',piece.color,LINE,2.2);
   oval(ctx,119,169,2.4,2.4,WHITE);
 }
 
-function drawPack(ctx,piece,swing) {
+function drawWings(ctx,piece,flap) {
+  ctx.save();
+  ctx.translate(120,179);
+  for(const side of [-1,1]) {
+    ctx.save();
+    ctx.scale(side,1);
+    ctx.rotate(-.09 + flap*.22);
+    paint(ctx,'M18 15Q22-13 43-24Q60-32 82-39Q90-37 87-26Q82-13 67-6Q82-12 80 1Q77 14 60 19Q70 16 68 26Q51 49 22 36Z',piece.color);
+    line(ctx,'M33 16Q49-2 66-6M35 25Q52 17 61 20M36 32Q49 28 55 28',piece.trim,2.9);
+    star(ctx,58,-11,5,'#ffda87');
+    ctx.restore();
+  }
+  rect(ctx,-21,-14,43,54,16,piece.trim);
+  line(ctx,'M-7-15Q-6-28 7-24Q13-22 13-13',LINE,3.3);
+  ctx.restore();
+}
+
+function drawPack(ctx,piece,swing=0,flap=0) {
   if (!piece) return;
+  if(piece.id==='wingpack') {
+    drawWings(ctx,piece,flap);
+    return;
+  }
   ctx.save();
   ctx.translate(153,158);
   ctx.rotate(swing * .4);
@@ -241,8 +384,12 @@ function drawSling(ctx,piece,swing) {
   else if(piece.id==='apple') {
     paint(ctx,'M0-5Q-17-15-21 2Q-24 20-4 21Q0 19 4 21Q23 19 22 3Q20-15 0-5Z',piece.color);
     paint(ctx,'M0-6Q0-17 14-15Q14-6 0-6Z',piece.trim,LINE,2.2);
+  } else if(piece.id==='carrotsling') {
+    paint(ctx,'M-14-8Q-7-15 14-13Q28-10 19 2L-6 28Q-16 36-19 24Z',piece.color);
+    paint(ctx,'M5-13Q-12-20-7-26Q-2-29 7-17Q7-34 16-30Q24-29 16-16Q32-24 34-16Q33-9 17-10Z',piece.trim,LINE,2.5);
+    line(ctx,'M-12 10l7 3M-3-2l8 4M-6 19l5 2','#cf7e67',2.3);
   } else paint(ctx,'M10-16Q4-1 21 5Q20 23 1 22Q-17 22-20 5Q-22-12-4-16Z',piece.color);
-  line(ctx,'M-11 8Q1 12 13 7',piece.id==='cloud'?'#79acca':WHITE,2.8);
+  if(piece.id!=='carrotsling') line(ctx,'M-11 8Q1 12 13 7',piece.id==='cloud'?'#79acca':WHITE,2.8);
   ctx.restore();
 }
 
@@ -289,8 +436,8 @@ function arm(ctx,x,y,angle,top,person,glove) {
 
 export function drawAvatar(ctx, person, equipped, ink, pose = {}) {
   const worn = slot => itemById.get(equipped[slot]);
-  const {stride=0, climb=0, wave=0, bagSwing=0, headTilt=0, blink=false, crouch=0} = pose;
-  const top = worn('top'), pants = worn('pants'), gloves = worn('gloves'), shoes = worn('shoes');
+  const {stride=0, climb=0, wave=0, bagSwing=0, headTilt=0, blink=false, crouch=0, flap=0, earBounce=0} = pose;
+  const top = worn('top'), pants = worn('pants'), gloves = worn('gloves'), shoes = worn('shoes'), bag = worn('bag');
   for (const [side,x] of [[-1,105],[1,135]]) {
     ctx.save();
     ctx.translate(x,207);
@@ -303,19 +450,20 @@ export function drawAvatar(ctx, person, equipped, ink, pose = {}) {
   }
   ctx.save();
   ctx.translate(0,crouch*7);
-  drawPack(ctx,worn('pack'),bagSwing);
+  if(bag?.style==='back') drawPack(ctx,bag,bagSwing,flap);
   arm(ctx,86,153,.24 - stride*.55 + climb*(1.45 + .68*stride),top,person,gloves);
   arm(ctx,151,153,-.24 + stride*.55 - climb*(1.45 - .68*stride) - wave*(2.1 + .3*stride),top,person,gloves);
   paint(ctx,'M112 121H132V144Q123 151 112 144Z',SKIN);
-  drawTop(ctx,top,person,ink);
+  drawTop(ctx,top,person,ink,bagSwing);
+  drawSuspenders(ctx,pants,ink);
   drawNecklace(ctx,worn('neck'));
-  drawSling(ctx,worn('sling'),bagSwing);
+  if(bag?.style==='sling') drawSling(ctx,bag,bagSwing);
   ctx.save();
   ctx.translate(121,133);
   ctx.rotate(headTilt);
   ctx.translate(-121,-133);
   drawHead(ctx,person,ink,blink);
-  drawHat(ctx,worn('hat'));
+  drawHat(ctx,worn('hat'),earBounce);
   ctx.restore();
   ctx.restore();
 }
@@ -323,9 +471,11 @@ export function drawAvatar(ctx, person, equipped, ink, pose = {}) {
 export function drawWardrobeItem(ctx, piece) {
   const crops = {
     top: [120,174,104], pants: [120,231,86], hat: [121,56,154], neck: [120,161,56],
-    gloves: [0,0,42], shoes: [0,0,49], pack: [159,176,84], sling: [142,181,95]
+    gloves: [0,0,42], shoes: [0,0,51]
   };
-  const [x,y,size] = crops[piece.slot];
+  const crop = piece.id==='wingpack' ? [120,173,193] : piece.id==='berryoveralls' ? [120,201,136] :
+    piece.slot==='bag' ? (piece.style==='back' ? [159,176,84] : [143,187,110]) : crops[piece.slot];
+  const [x,y,size] = crop;
   const scale = Math.min(ctx.canvas.width,ctx.canvas.height) / size;
   ctx.save();
   ctx.translate(ctx.canvas.width/2,ctx.canvas.height/2);
@@ -333,13 +483,12 @@ export function drawWardrobeItem(ctx, piece) {
   ctx.translate(-x,-y);
   switch(piece.slot) {
     case 'top': drawTop(ctx,piece,'boy'); break;
-    case 'pants': drawPantsLeg(ctx,105,205,piece,'boy'); drawPantsLeg(ctx,135,205,piece,'boy'); break;
+    case 'pants': drawPantsLeg(ctx,105,205,piece,'boy'); drawPantsLeg(ctx,135,205,piece,'boy'); drawSuspenders(ctx,piece); break;
     case 'hat': drawHat(ctx,piece); break;
     case 'neck': drawNecklace(ctx,piece); break;
     case 'gloves': drawGlove(ctx,0,0,piece); break;
     case 'shoes': drawShoe(ctx,-5,1,piece); break;
-    case 'pack': drawPack(ctx,piece,0); break;
-    case 'sling': drawSling(ctx,piece,0); break;
+    case 'bag': if(piece.style==='back') drawPack(ctx,piece); else drawSling(ctx,piece,0); break;
   }
   ctx.restore();
 }

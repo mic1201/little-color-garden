@@ -1,4 +1,4 @@
-import {AVATAR_W, AVATAR_H, drawAvatar, drawWardrobeItem, itemById, makeAvatarInk, wardrobe} from './avatar-art.js';
+import {AVATAR_W, AVATAR_H, drawAvatar, drawWardrobeItem, itemById, makeAvatarInk, restoreOutfit, wardrobe} from './avatar-art.js';
 import {STAGE_W, STAGE_H, loadArtwork, loadSticker, patrolPose, renderStage, sceneById, scenes, stageToPicture, withinFrame} from './avatar-stage.js';
 import {stickerArt, stickerById, stickerIcon, stickers} from './reward-stickers.js';
 
@@ -19,10 +19,7 @@ function restore() {
       const prior = stored.profiles?.[person];
       if (!prior) continue;
       const profile = state.profiles[person];
-      for (const {slot,items} of wardrobe) {
-        const id = prior.equipped?.[slot];
-        if (items.some(piece => piece.id === id)) profile.equipped[slot] = id;
-      }
+      profile.equipped = restoreOutfit(prior.equipped);
       if (Array.isArray(prior.strokes)) {
         profile.strokes = prior.strokes.slice(0,120).filter(stroke => stroke &&
           colors.some(([,color]) => color === stroke.color) &&

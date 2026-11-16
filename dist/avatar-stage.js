@@ -1,4 +1,4 @@
-import {drawAvatar} from './avatar-art.js';
+import {drawAvatar, itemById} from './avatar-art.js';
 import {svgMarkup} from './patterns.js';
 import {closureSvgMarkup} from './number-patterns.js';
 import {getFillRegions} from './fill-regions.js';
@@ -10,7 +10,7 @@ export const STAGE_W = 960;
 export const STAGE_H = 620;
 export const frame = {x:134,y:112,width:692,height:405};
 const picture = {x:215,y:66,scale:.53};
-const TRACK = {left:79,right:881,top:98,bottom:603};
+const TRACK = {left:79,right:881,top:105,bottom:603};
 
 export const scenes = [
   {id:'rabbit-clean', label:'長耳兔兔', icon:'🐰', paper:'#fdf6ed', mat:'#e2e7da',
@@ -87,9 +87,10 @@ export function patrolPose(t, gear) {
   const walk = 5.6, climb = 3.6, loop = (walk+climb)*2;
   const phase = (t+.74) % loop;
   const spring = gear.shoes === 'spring';
-  const pace = spring ? 2.15 : gear.pack === 'picnic' ? 1.65 : 1.9;
+  const skates = gear.shoes === 'star-skates';
+  const pace = spring ? 2.15 : skates ? 1.22 : gear.bag === 'picnic' ? 1.65 : 1.9;
   const gait = sine(t,pace);
-  const lift = (spring?11:4) * Math.max(0,gait);
+  const lift = (spring?11:gear.shoes==='rabbitslippers'?8:skates?1.6:4) * Math.max(0,gait);
   if(phase<walk) return {x:lerp(TRACK.left,TRACK.right,phase/walk),y:TRACK.bottom-lift,face:1,stride:gait,gait:'walk'};
   if(phase<walk+climb) return {x:TRACK.right,y:lerp(TRACK.bottom,TRACK.top,(phase-walk)/climb),face:-1,lean:-.19,stride:gait*.9,climb:.92,gait:'climb'};
   if(phase<2*walk+climb) return {x:lerp(TRACK.right,TRACK.left,(phase-walk-climb)/walk),y:TRACK.top-lift,face:-1,stride:gait,gait:'walk'};
@@ -107,7 +108,7 @@ function mixPosition(a,b,progress) {
 
 function insidePose(t, entry, scene, part, gear) {
   const ground = scene.id==='sea-turtle-clean' ? {x:653,y:462} : scene.id==='longneck-clean' ? {x:415,y:477} : {x:347,y:467};
-  const jump = gear.shoes==='spring' ? 1.35 : gear.shoes==='boot' ? .87 : 1;
+  const jump = gear.shoes==='spring' ? 1.35 : gear.shoes==='rabbitslippers' ? 1.17 : gear.shoes==='boot' ? .87 : 1;
   if(t<1.18) {
     const p = smooth(t/1.18);
     const toward = ground.x > entry.x ? 1 : -1;
@@ -186,18 +187,23 @@ function drawActor(ctx, player, gear, ink, pose, t, outside) {
   }
   const size=pose.size ?? .326;
   const high=pose.gait==='hop' || pose.gait==='ride';
+  const wing=gear.bag==='wingpack';
+  const featherLift=wing && (high || pose.gait==='walk') ? 3+3*sine(t,2.9) : 0;
   if (!pose.climb) ellipse(ctx,pose.x,pose.y+2,26*(high?.84:1),4.3,'#263d4b27');
-  ctx.translate(pose.x,pose.y);
+  ctx.translate(pose.x,pose.y-featherLift);
   ctx.rotate(pose.lean ?? 0);
   ctx.scale((pose.face??1)*size,size);
   ctx.translate(-122,-280);
-  const packWeight=gear.pack==='picnic' ? .69 : gear.pack ? .83 : 1;
-  const steps=gear.pants==='jogger'?1.16:gear.pants==='denim'?.84:1;
-  const waving=(pose.wave??0)*(gear.gloves?1.11:1);
+  const bag=itemById.get(gear.bag);
+  const packWeight=gear.bag==='picnic' ? .69 : bag?.style==='back' && !wing ? .83 : 1;
+  const steps=gear.pants==='jogger'?1.16:gear.pants==='denim'||gear.pants==='berryoveralls'?.84:1;
+  const waving=(pose.wave??0)*(gear.gloves==='pawglove'?1.22:gear.gloves?1.11:1);
   drawAvatar(ctx,player,gear,ink,{
     ...pose, stride:(pose.stride??0)*packWeight*steps,wave:waving,
     climb:(pose.climb??0)*(gear.gloves==='mitten'?.88:gear.gloves==='swim'?1.11:1),
-    bagSwing:.29*sine(t,2.1)*(gear.sling==='moon'?1.22:.77),
+    bagSwing:.29*sine(t,2.1)*(gear.bag==='moon'?1.22:gear.bag==='carrotsling'?1.04:.77),
+    flap:wing?sine(t,3.25)*(high?1.18:.79):0,
+    earBounce:gear.hat==='rabbit-ears'?sine(t,2.15)*(high?1:.66):0,
     headTilt:sine(t,1.1)*(gear.hat==='sunhat'?.13:gear.hat==='cap'?.078:.045),
     blink:fract(t*.313)>.974,
     crouch:(pose.crouch??0)+(gear.top==='hoodie'?.24*Math.max(pose.stride??0,0):0)
