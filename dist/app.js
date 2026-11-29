@@ -35,7 +35,7 @@ function pointAt(x,y,rect){return paperPoint(x,y,rect,view)}
 function rememberPoint(p){state.paper=includePoint(state.paper,p,size*2)}
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function storageWarning(message){$('#save-status').textContent=message;$('#storage-warning').hidden=false}
-$('#storage-warning').onclick=()=>{finish();$('#parent-dialog').showModal()};
+$('#storage-warning').onclick=()=>{finish();return adultActions.openParent()};
 function save(){clearTimeout(saving);try{localStorage.setItem(KEY,JSON.stringify(state));saveFailed=false;$('#storage-warning').hidden=true;$('#save-status').textContent='✓ 已暫存在這台裝置'}catch{saveFailed=true;storageWarning('暫存空間不足，請大人儲存圖片。')}}
 function changed(){dirty=true;render();rewards?.stop();rewards?.sync();clearTimeout(saving);saving=setTimeout(save,300)}
 function finish(){if(pointer===null)return;const id=pointer;pointer=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);if(active?.points.length){state.strokes.push(active);history.push({kind:'stroke',stroke:active});redo=[]}active=null;changed()}
@@ -207,7 +207,7 @@ canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!active)retu
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(e.pointerId===pointer)finish()});
 window.addEventListener('blur',finish);window.addEventListener('pagehide',()=>{finish();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){finish();save()}});window.addEventListener('resize',finish);
 $('#undo').onclick=()=>{finish();const a=history.pop();if(a){if(a.kind==='stroke')state.strokes.pop();else restoreFill(a.region,a.before);redo.push(a)}changed()};$('#redo').onclick=()=>{finish();const a=redo.pop();if(a){if(a.kind==='stroke')state.strokes.push(a.stroke);else restoreFill(a.region,a.after);history.push(a)}changed()};
-$('#parent').onclick=()=>{finish();avatar?.pauseEditor();$('#parent-dialog').showModal()};$('[data-close]').onclick=()=>$('#parent-dialog').close();$('#cancel').onclick=()=>{$('#confirm-dialog').close();confirmAction=null};$('#confirm').onclick=()=>{const action=confirmAction;confirmAction=null;$('#confirm-dialog').close();return action?.()};$('#confirm-dialog').addEventListener('cancel',()=>confirmAction=null);
+$('#parent').onclick=()=>{finish();avatar?.pauseEditor();return adultActions.openParent()};$('[data-close]').onclick=()=>$('#parent-dialog').close();$('#cancel').onclick=()=>{$('#confirm-dialog').close();confirmAction=null};$('#confirm').onclick=()=>{const action=confirmAction;confirmAction=null;$('#confirm-dialog').close();return action?.()};$('#confirm-dialog').addEventListener('cancel',()=>confirmAction=null);
 $('#clear').onclick=()=>{
   $('#parent-dialog').close();
   if(!avatar?.editing){ask('換一張乾淨的紙嗎？','現在的顏色會清掉，圖案保留。請先儲存想留下的作品。',()=>setPattern(state.pattern));return}

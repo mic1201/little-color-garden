@@ -32,7 +32,7 @@ npm run mobile:ios
 ### 內購測試
 
 - iOS 正式版無廣告。主角畫布、自由畫及五張線稿免費。其餘畫紙可用非消耗型商品 `unlock_all_boards` 一次解鎖。台灣定價 NT$60，畫面顯示 StoreKit 回傳的當地價格。點鎖定畫紙後選「請大人幫忙」，或在「大人幫手 → 畫板與購買」進入。購買與恢復都需要家長驗證。
-- iOS 使用 Face ID、Touch ID 或裝置密碼進入家長購買區。家長可另設 6 位數 PIN。關閉大人區、App 進入背景或超過兩分鐘後，需重新驗證。使用 StoreKit 測試設定或 App Store Connect 沙盒驗證購買、等待核准、取消、恢復及撤銷。
+- iOS 的「大人幫手」使用每次重新產生的驗證題保護分享、外部連結及購買。家長可另設 6 位數 PIN，移除 PIN 後驗證題仍會啟用。關閉大人區、App 進入背景或超過兩分鐘後，需重新驗證。使用 StoreKit 測試設定或 App Store Connect 沙盒驗證購買、等待核准、取消、恢復及撤銷。
 - Android 正式版的所有畫紙免費。家長可從「大人幫手 → 廣告與購買」用一次性商品 `remove_interstitial_ads` 買斷換畫板時的全螢幕插播，台灣定價 NT$60，畫面使用 Google Play 回傳的價格。上方固定橫幅仍可顯示，舊商品 `remove_ads` 可恢復並移除兩種廣告。Play Billing 以本 App 的 Base64 RSA 授權公鑰驗證購買，請將公鑰設定為 Gradle 屬性 `playBillingPublicKey`，例如放在本機 `android/local.properties`。已驗證的買斷權益會暫存於裝置，重新連線後更新。
 
 ### 正式廣告配置
@@ -69,7 +69,7 @@ cd android
 
 在專案根目錄執行 `npm run mobile:sync -- ios`，用 Xcode 開啟 `ios/App/App.xcodeproj`，選擇 iPhone 或 iPad 模擬器後執行。
 
-- **App** 使用本機 `UnlockBoards.storekit` 測試 `unlock_all_boards`（NT$60）。依序測試免費畫板、上鎖提示、家長驗證、取消、購買、重開 App 及恢復購買。在 Xcode 27 的 Device Hub 使用「Device → Face ID」或「Device → Touch ID」模擬驗證。
+- **App** 使用本機 `UnlockBoards.storekit` 測試 `unlock_all_boards`（NT$60）。從「大人幫手」與上鎖畫板分別測試取消、答錯與答對驗證題，確認只有驗證通過後才可分享 PNG、開啟隱私權外連、購買或恢復購買。
 - **AdMobTest** 是獨立的開發測試版，使用 `RemoveAds.storekit` 去廣告商品，以及 Google 官方插播與原生測試單元。預載成功後切換不同的畫板，應顯示全螢幕測試廣告。關閉後等下一則載入，再換一張畫板。買斷或恢復新商品後，再切換畫板確認不顯示插播。回到直向畫板，確認原生廣告仍可載入，載入時畫板位置不變。Xcode 主控台以 `LCGAdMobTest` 標示廣告結果。
 - **AdMobTest** 在「大人幫手 → 廣告與購買 → 畫板上方廣告格式」可切換 Google 原生測試廣告或 320 × 50 固定測試橫幅。首次預設固定橫幅。兩種格式共用畫板上方的廣告列，重開 App 會保留上次選擇。
 - **AdMobTest** 在「大人幫手 → 廣告與購買 → 全螢幕廣告測試」可模擬顯示插播、模擬已移除插播或依 StoreKit 購買狀態。重開 App 會回到 StoreKit 狀態。

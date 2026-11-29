@@ -8,9 +8,9 @@ const PURCHASE_STATUS = {
 };
 
 const PARENT_AUTH_STATUS = {
+  incorrectAnswer: '答案不正確，請家長再試一次。',
   invalidPIN: '家長 PIN 不正確，請再試一次。',
   locked: '輸入錯誤次數過多，請稍後再試。',
-  passcodeNotSet: '請先由大人到裝置的「設定」啟用解鎖密碼。',
   unavailable: '目前無法完成家長驗證，請稍後再試。',
 };
 
@@ -117,6 +117,10 @@ function setupDrawingAd(document, ads, compareFormats, defaultFormat) {
 export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
   const byId = (id) => document.querySelector(`#${id}`);
   const parent = byId('parent-dialog');
+  const parentTools = byId('parent-tools');
+  const parentGate = byId('parent-gate');
+  const gateStatus = byId('parent-gate-status');
+  const gateRetry = byId('parent-gate-retry');
   const dialog = byId('adult-confirm');
   const dialogTitle = byId('adult-confirm-title');
   const dialogMessage = byId('adult-confirm-message');
@@ -157,6 +161,9 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
   let resolvePrompt;
   let promptTimer;
   let settingsTimer;
+  let openingParent = false;
+  let parentAuthorized = false;
+  let openPurchasesAfterGate = false;
   let openingSettings = false;
   let busy = false;
   let hasPIN = false;
@@ -174,6 +181,21 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
 
   function isCurrent(session) {
     return session === parentSession && parent.open && !document.hidden;
+  }
+
+  function canUseParentTools(session) {
+    return isCurrent(session) && (!deviceAuth || parentAuthorized);
+  }
+
+  if (deviceAuth) {
+    parentTools.hidden = true;
+    parentGate.hidden = false;
+    parentTools.addEventListener('click', (event) => {
+      if (!canUseParentTools(parentSession) && event.target.closest?.('a[href]')) {
+        event.preventDefault();
+      }
+    });
+    gateRetry.onclick = () => openParent();
   }
 
   function finishPrompt(value = false) {
@@ -199,26 +221,46 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
 
   async function confirm(title, message, button) {
     const session = parentSession;
+    if (!canUseParentTools(session)) return false;
     if (!await prompt(title, message, button)) return false;
-    return () => isCurrent(session);
+    return () => canUseParentTools(session);
   }
 
-  async function authorizePurchase(session) {
-    if (!deviceAuth) {
-      return prompt('開啟廣告與購買？', '請由大人操作購買或恢復購買。', '繼續');
+  async function openParent(showPurchases = false) {
+    if (document.hidden) return;
+    if (!parent.open) parent.showModal();
+    if (!deviceAuth || parentAuthorized) {
+      if (showPurchases) return openPurchaseSettings();
+      return;
     }
+    if (showPurchases) openPurchasesAfterGate = true;
+    if (openingParent) return;
+    const session = parentSession;
+    openingParent = true;
+    gateRetry.disabled = true;
+    gateStatus.textContent = '';
     try {
-      const result = await store.authorizeParent();
-      if (!isCurrent(session)) return false;
-      if (result.status === 'authorized') {
-        hasPIN = result.hasPIN;
-        return true;
+      const result = await store?.authorizeParent();
+      if (!isCurrent(session)) return;
+      if (result?.status !== 'authorized') {
+        gateStatus.textContent = PARENT_AUTH_STATUS[result?.status ?? 'unavailable'] ?? '';
+        return;
       }
-      authStatus.textContent = PARENT_AUTH_STATUS[result.status] ?? '';
+      hasPIN = result.hasPIN;
+      parentAuthorized = true;
+      parentGate.hidden = true;
+      parentTools.hidden = false;
+      settingsTimer = setTimeout(() => parent.close(), 120_000);
+      if (openPurchasesAfterGate) {
+        openPurchasesAfterGate = false;
+        return openPurchaseSettings();
+      }
     } catch {
-      if (isCurrent(session)) authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
+      if (isCurrent(session)) gateStatus.textContent = PARENT_AUTH_STATUS.unavailable;
+    } finally {
+      openingParent = false;
+      gateRetry.disabled = false;
     }
-    return false;
   }
 
   function renderPurchaseControls() {
@@ -258,14 +300,21 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
     controls.hidden = true;
     settings.hidden = !store;
     authStatus.textContent = '';
-    if (store && deviceAuth) store.lockParent().catch(() => {});
+    if (deviceAuth) {
+      parentAuthorized = false;
+      openPurchasesAfterGate = false;
+      parentTools.hidden = true;
+      parentGate.hidden = false;
+      gateStatus.textContent = '';
+      store?.lockParent().catch(() => {});
+    }
   }
 
   async function updatePIN(remove) {
     const session = parentSession;
-    if (busy || controls.hidden || !isCurrent(session)) return;
-    if (remove && !await prompt('改用裝置驗證？', '移除家長 PIN 後，能解鎖這台裝置的人也能開啟購買選項。', '改用裝置驗證')) return;
-    if (busy || controls.hidden || !isCurrent(session)) return;
+    if (busy || controls.hidden || !canUseParentTools(session)) return;
+    if (remove && !await prompt('移除額外家長 PIN？', '每次開啟大人幫手仍需完成家長驗證題。', '移除 PIN')) return;
+    if (busy || controls.hidden || !canUseParentTools(session)) return;
     busy = true;
     renderPurchaseControls();
     try {
@@ -273,7 +322,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
       if (!isCurrent(session)) return;
       if (result.status === 'saved') {
         hasPIN = result.hasPIN;
-        authStatus.textContent = hasPIN ? '家長 PIN 已儲存。' : '已改用裝置驗證。';
+        authStatus.textContent = hasPIN ? '家長 PIN 已儲存。' : '已移除額外 PIN，家長驗證題仍啟用。';
       } else if (result.status !== 'cancelled') authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
     } catch {
       if (isCurrent(session)) authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
@@ -305,7 +354,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
   }
 
   async function runStoreAction(action) {
-    if (busy || controls.hidden || !parent.open || document.hidden) return;
+    if (busy || controls.hidden || !canUseParentTools(parentSession)) return;
     busy = true;
     renderPurchaseControls();
     try {
@@ -350,20 +399,23 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
   });
   parent.addEventListener('close', closeControls);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) closeControls();
+    if (!document.hidden) return;
+    if (deviceAuth && parent.open) parent.close();
+    else closeControls();
   });
 
   async function openPurchaseSettings() {
     const session = parentSession;
-    if (busy || openingSettings || !controls.hidden || !isCurrent(session)) return;
+    if (busy || openingSettings || !controls.hidden || !canUseParentTools(session)) return;
     openingSettings = true;
     authStatus.textContent = '';
     interstitialStatus.textContent = '';
     try {
-      if (!await authorizePurchase(session) || !isCurrent(session)) return;
+      if (!deviceAuth && !await prompt('開啟廣告與購買？', '請由大人操作購買或恢復購買。', '繼續')) return;
+      if (!canUseParentTools(session)) return;
       controls.hidden = false;
       settings.hidden = true;
-      settingsTimer = setTimeout(closeControls, 120_000);
+      if (!deviceAuth) settingsTimer = setTimeout(closeControls, 120_000);
       purchaseStatus.textContent = '正在連線到商店…';
       if (boardStore) controls.scrollIntoView?.({block: 'nearest'});
       await runStoreAction('getState');
@@ -403,12 +455,10 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
   if (androidAds && !androidTest) byId('live-ads-privacy').hidden = false;
   return {
     confirm,
+    openParent,
     hasLockedBoards: () => boardStore && entitlement !== 'purchased',
     openBoardPurchase() {
-      if (!boardStore) return;
-      if (!parent.open) parent.showModal();
-      settings.scrollIntoView?.({block: 'nearest'});
-      return openPurchaseSettings();
+      if (boardStore) return openParent(true);
     },
   };
 }

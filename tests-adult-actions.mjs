@@ -46,6 +46,7 @@ for (const id of ['purchase-settings', 'purchase-controls', 'purchase-privacy', 
   assert.equal(iosReleaseDocument.querySelector(`#${id}`).hidden, true, `${id} stays hidden in iOS Release`);
 }
 assert.equal(iosReleaseDocument.querySelector('#ios-privacy-policy').hidden, false);
+assert.equal(iosReleaseDocument.querySelector('#parent-tools').hidden, true);
 assert.match(readFileSync(new URL('./dist/index.html', import.meta.url), 'utf8'),
   /id="ios-privacy-policy"[^>]*><a[^>]*href="https:\/\/mic1201\.github\.io\/privacy-ios\.html"/);
 
@@ -252,7 +253,7 @@ const iosStore = {
   },
   async lockParent() { lockRequests++; },
 };
-setupAdultActions(iosDocument, {
+const iosActions = setupAdultActions(iosDocument, {
   getPlatform: () => 'ios',
   isPluginAvailable: (name) => ['DrawingStore', 'PaperTestAds'].includes(name),
   Plugins: {DrawingStore: iosStore, PaperTestAds: {
@@ -268,21 +269,47 @@ assert.equal(iosAdFormats[0].format, 'banner');
 assert.equal(ios('drawing-test-ad').hidden, false);
 
 const iosParent = ios('parent-dialog');
+const iosTools = ios('parent-tools');
 const iosSettings = ios('purchase-settings');
 const iosControls = ios('purchase-controls');
-iosParent.showModal();
-const staleDevicePrompt = iosSettings.onclick();
+assert.equal(iosTools.hidden, true, 'the iOS share, link and purchase area starts locked');
+
+const stalePrompt = iosActions.openParent();
 iosParent.close();
 iosParent.showModal();
 finishAuthorization({status: 'authorized', hasPIN: false});
-await staleDevicePrompt;
+await stalePrompt;
+assert.equal(iosTools.hidden, true);
 assert.equal(iosControls.hidden, true);
 assert.equal(lockRequests, 1);
 
-const devicePrompt = iosSettings.onclick();
+const readsBeforeGate = storeReads;
+const wrongAnswer = iosActions.openParent();
+assert.equal(await iosActions.confirm('分享作品？'), false);
+const linkClick = new Event('click', {cancelable: true});
+Object.defineProperty(linkClick, 'target', {value: {closest: (selector) => selector === 'a[href]'}});
+assert.equal(iosTools.dispatchEvent(linkClick), false, 'external links cannot activate before the gate');
+await iosSettings.onclick();
+await ios('restore-purchases').onclick();
+assert.equal(storeReads, readsBeforeGate);
+finishAuthorization({status: 'incorrectAnswer'});
+await wrongAnswer;
+assert.match(ios('parent-gate-status').textContent, /答案不正確/);
+assert.equal(iosTools.hidden, true);
+
+const cancelledGate = ios('parent-gate-retry').onclick();
+finishAuthorization({status: 'cancelled'});
+await cancelledGate;
+assert.equal(iosTools.hidden, true);
+
+const parentPrompt = ios('parent-gate-retry').onclick();
 assert.equal(iosControls.hidden, true);
 finishAuthorization({status: 'authorized', hasPIN: false});
-await devicePrompt;
+await parentPrompt;
+assert.equal(iosTools.hidden, false);
+assert.equal(ios('parent-gate').hidden, true);
+assert.equal(iosControls.hidden, true);
+await iosSettings.onclick();
 assert.equal(iosControls.hidden, false);
 assert.equal(ios('parent-pin-settings').hidden, false);
 assert.equal(ios('interstitial-test-controls').hidden, false);
@@ -319,16 +346,17 @@ await settingPIN;
 assert.match(ios('parent-pin-settings').textContent, /更改/);
 iosParent.close();
 
-iosParent.showModal();
-const wrongPIN = iosSettings.onclick();
+const wrongPIN = iosActions.openParent();
 finishAuthorization({status: 'invalidPIN'});
 await wrongPIN;
-assert.match(ios('parent-auth-status').textContent, /不正確/);
+assert.match(ios('parent-gate-status').textContent, /PIN 不正確/);
+assert.equal(iosTools.hidden, true);
 assert.equal(iosControls.hidden, true);
 
-const correctPIN = iosSettings.onclick();
+const correctPIN = ios('parent-gate-retry').onclick();
 finishAuthorization({status: 'authorized', hasPIN: true});
 await correctPIN;
+await iosSettings.onclick();
 assert.equal(iosControls.hidden, false);
 assert.match(ios('parent-pin-settings').textContent, /更改/);
 assert.equal(modeSelect.value, 'store');
@@ -342,6 +370,7 @@ const removingPIN = ios('parent-pin-remove').onclick();
 submitConfirmation(ios);
 await removingPIN;
 assert.equal(ios('parent-pin-remove').hidden, true);
+assert.match(ios('parent-auth-status').textContent, /家長驗證題仍啟用/);
 const tap = (type, clientX, clientY) => iosParent.dispatchEvent(Object.assign(
   new Event(type), {clientX, clientY}
 ));
@@ -359,9 +388,23 @@ const locksBeforeBackdrop = lockRequests;
 tap('pointerdown', 10, 40);
 tap('click', 10, 40);
 assert.equal(iosParent.open, false);
+assert.equal(iosTools.hidden, true);
 assert.equal(iosControls.hidden, true);
 assert.equal(lockRequests, locksBeforeBackdrop + 1);
 iosDocument.notifyDialogChange();
 assert.deepEqual(iosAdPositions.at(-1), {x: 8, y: 60, width: 300, height: 68, viewportWidth: 400});
 
-console.log('PASS adult confirmations, iOS device/PIN bridge, closed sessions, price, pending purchase, ads and restore.');
+const beforeBackground = iosActions.openParent();
+finishAuthorization({status: 'authorized', hasPIN: false});
+await beforeBackground;
+const eligibleToShare = iosActions.confirm('分享作品？', '將開啟分享選單。', '分享');
+submitConfirmation(ios);
+const stillEligible = await eligibleToShare;
+assert.equal(stillEligible(), true);
+iosDocument.hidden = true;
+iosDocument.dispatchEvent(new Event('visibilitychange'));
+assert.equal(iosParent.open, false);
+assert.equal(iosTools.hidden, true);
+assert.equal(stillEligible(), false, 'a prepared share must stop if the app backgrounds');
+
+console.log('PASS mandatory iOS parent gate, sharing and links, optional PIN, purchase, restore and ads.');

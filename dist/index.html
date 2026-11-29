@@ -143,7 +143,13 @@
     <p id="spectrum-keys" class="sr-only">左右切換色相，上下調明暗，按 Enter 或空白鍵套用。</p>
   </div>
 </dialog>
-<dialog id="parent-dialog"><div class="dialog-title"><h2>大人幫手</h2><button class="close" data-close aria-label="關閉">×</button></div><p id="save-status" role="status">作品留在這台裝置</p><p id="storage-help">作品只暫存在這個瀏覽器，不會上傳。清除瀏覽器資料、無痕模式或換裝置可能找不到，喜歡的畫請另存圖片。</p><button id="export" class="action primary">↓ 儲存作品 PNG</button><button id="fullscreen-toggle" class="action setting" aria-label="全螢幕" aria-pressed="false"><span>⛶ 全螢幕</span><span class="setting-indicator" aria-hidden="true"></span></button><button id="clear" class="action danger">♻ 換一張乾淨的紙</button><section id="reward-collection-settings" hidden aria-label="裝飾品收藏">
+<dialog id="parent-dialog"><div class="dialog-title"><h2>大人幫手</h2><button class="close" data-close aria-label="關閉">×</button></div>
+<div id="parent-gate" hidden>
+  <p>請家長完成驗證，再開啟大人幫手。</p>
+  <p id="parent-gate-status" role="status"></p>
+  <button id="parent-gate-retry" class="action primary" type="button">家長驗證</button>
+</div>
+<div id="parent-tools"><p id="save-status" role="status">作品留在這台裝置</p><p id="storage-help">作品只暫存在這個瀏覽器，不會上傳。清除瀏覽器資料、無痕模式或換裝置可能找不到，喜歡的畫請另存圖片。</p><button id="export" class="action primary">↓ 儲存作品 PNG</button><button id="fullscreen-toggle" class="action setting" aria-label="全螢幕" aria-pressed="false"><span>⛶ 全螢幕</span><span class="setting-indicator" aria-hidden="true"></span></button><button id="clear" class="action danger">♻ 換一張乾淨的紙</button><section id="reward-collection-settings" hidden aria-label="裝飾品收藏">
   <p id="reward-collection-count" class="tiny" role="status"></p>
   <button id="reward-collection-reset" type="button" class="action">重置裝飾品收藏</button>
   <button id="reward-collection-restore" type="button" class="action" hidden>還原收藏</button>
@@ -186,9 +192,10 @@
     <p id="interstitial-test-status" class="tiny" role="status"></p>
   </div>
   <button id="parent-pin-settings" class="action" type="button" hidden>設定家長 PIN</button>
-  <button id="parent-pin-remove" class="action" type="button" hidden>改用裝置驗證</button>
+  <button id="parent-pin-remove" class="action" type="button" hidden>移除額外家長 PIN</button>
 </section>
 <div id="export-preview"></div>
+</div>
 </dialog>
 <dialog id="locked-board-dialog" aria-labelledby="locked-board-title" aria-describedby="locked-board-message">
   <div class="dialog-title"><h2 id="locked-board-title">這張畫紙上鎖了</h2></div>
