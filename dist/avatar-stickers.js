@@ -117,8 +117,11 @@ export function createAvatarStickers({layer, profile, layout, surfaceAt, visible
       return nodes.get(sticker);
     },
     move(sticker, x, y) {
-      Object.assign(sticker, location(x, y));
+      const next = location(x, y);
+      if (sticker.x === next.x && sticker.y === next.y && sticker.surface === next.surface) return false;
+      Object.assign(sticker, next);
       if (profile().stickers.includes(sticker)) save();
+      return true;
     },
     remove(sticker) {
       const current = profile();

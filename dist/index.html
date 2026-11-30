@@ -1,7 +1,20 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fff9ed"><meta name="description" content="大大的畫布，小小的想像。適合平板的簡單畫畫與塗色小天地。"><title>小小畫畫花園</title><link rel="stylesheet" href="style.css"></head><body><div class="app"><h1 class="sr-only">小小畫畫花園</h1>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fff9ed"><meta name="description" content="大大的畫布，小小的想像。適合平板的簡單畫畫與塗色小天地。"><title>小小畫畫花園</title><link rel="stylesheet" href="style.css"></head><body><div class="app"><svg id="tutorial-spotlight" aria-hidden="true" hidden>
+  <defs><mask id="tutorial-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+    <rect width="100%" height="100%" fill="white"/>
+    <rect data-spotlight-hole fill="black"/>
+    <path data-spotlight-region fill="black" hidden/>
+  </mask></defs>
+  <rect width="100%" height="100%" fill="#17251d" fill-opacity=".68" mask="url(#tutorial-mask)"/>
+  <rect data-spotlight-outline fill="none" stroke="#fff6c2" stroke-width="2"/>
+</svg><h1 class="sr-only">小小畫畫花園</h1>
 <main>
 <div id="drawing-test-ad" hidden aria-hidden="true"></div>
-<div class="art-space"><div class="paper-top sr-only"><span id="picture-title">✨ 自由畫</span><span class="paper-hint">用手指或觸控筆畫畫</span></div><div class="paper-frame"><div id="board" class="board"><canvas id="ink" width="1000" height="900" aria-label="畫畫區，用手指或觸控筆拖曳繪畫"></canvas><div id="outline" aria-hidden="true"></div><canvas id="reward-motion" hidden aria-hidden="true"></canvas>
+<div class="art-space">
+<div class="tutorial-bar">
+  <p id="tutorial-hint" role="status" hidden></p>
+  <button id="tutorial-stop" type="button" hidden>跳過教學</button>
+</div>
+<div class="paper-top sr-only"><span id="picture-title">✨ 自由畫</span><span class="paper-hint">用手指或觸控筆畫畫</span></div><div class="paper-frame"><div id="board" class="board"><canvas id="ink" width="1000" height="900" aria-label="畫畫區，用手指或觸控筆拖曳繪畫"></canvas><div id="outline" aria-hidden="true"></div><canvas id="reward-motion" hidden aria-hidden="true"></canvas>
 <svg id="reward-stickers" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" role="group" aria-label="畫布上的裝飾品" hidden></svg>
 <div id="reward-hud" hidden>
   <span id="reward-progress" title="圖案塗色進度，背景除外">0%</span>
@@ -82,6 +95,14 @@
 <canvas id="avatar-toolbar-motion" hidden aria-hidden="true"></canvas>
 <button id="storage-warning" class="storage-warning" hidden aria-label="需要大人協助，點一下查看作品儲存訊息" title="請大人幫忙">⚠️</button>
 </div>
+<dialog id="tutorial-intro" aria-labelledby="tutorial-title">
+  <div class="dialog-title"><h2 id="tutorial-title">一起練習畫畫</h2></div>
+  <p id="tutorial-intro-hint"></p>
+  <div class="confirm-actions">
+    <button id="tutorial-later" type="button" class="action">先自己畫</button>
+    <button id="tutorial-start" type="button" class="action primary">開始教學</button>
+  </div>
+</dialog>
 <dialog id="avatar-closet" aria-labelledby="avatar-closet-title">
   <div class="dialog-title"><h2 id="avatar-closet-title">我的衣櫃</h2><button id="avatar-close" type="button" class="close" aria-label="關閉主角衣櫃">×</button></div>
   <div class="avatar-wardrobe-body">
@@ -149,7 +170,7 @@
   <p id="parent-gate-status" role="status"></p>
   <button id="parent-gate-retry" class="action primary" type="button">家長驗證</button>
 </div>
-<div id="parent-tools"><p id="save-status" role="status">作品留在這台裝置</p><p id="storage-help">作品只暫存在這個瀏覽器，不會上傳。清除瀏覽器資料、無痕模式或換裝置可能找不到，喜歡的畫請另存圖片。</p><button id="export" class="action primary">↓ 儲存作品 PNG</button><button id="fullscreen-toggle" class="action setting" aria-label="全螢幕" aria-pressed="false"><span>⛶ 全螢幕</span><span class="setting-indicator" aria-hidden="true"></span></button><button id="clear" class="action danger">♻ 換一張乾淨的紙</button><section id="reward-collection-settings" hidden aria-label="裝飾品收藏">
+<div id="parent-tools"><p id="save-status" role="status">作品留在這台裝置</p><p id="storage-help">作品只暫存在這個瀏覽器，不會上傳。清除瀏覽器資料、無痕模式或換裝置可能找不到，喜歡的畫請另存圖片。</p><button id="export" class="action primary">↓ 儲存作品 PNG</button><button id="fullscreen-toggle" class="action setting" aria-label="全螢幕" aria-pressed="false"><span>⛶ 全螢幕</span><span class="setting-indicator" aria-hidden="true"></span></button><button id="tutorial-open" class="action" type="button">重看畫畫教學</button><button id="clear" class="action danger">♻ 換一張乾淨的紙</button><section id="reward-collection-settings" hidden aria-label="裝飾品收藏">
   <p id="reward-collection-count" class="tiny" role="status"></p>
   <button id="reward-collection-reset" type="button" class="action">重置裝飾品收藏</button>
   <button id="reward-collection-restore" type="button" class="action" hidden>還原收藏</button>
@@ -216,4 +237,4 @@
   </form>
 </dialog>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message"><div class="dialog-title"><h2 id="confirm-title" class="sr-only">換一張紙嗎？</h2></div><p id="confirm-message" class="sr-only">目前這張畫會被清掉，先請大人儲存喜歡的作品。</p><div id="confirm-preview" class="confirm-preview" aria-hidden="true"><span>🎨</span><span>→</span><span>📄</span></div><div class="confirm-actions"><button id="cancel" class="action" aria-label="取消，保留現在的畫" title="保留現在的畫"><span aria-hidden="true">↩ 🖍️</span><span class="sr-only">保留現在的畫</span></button><button id="confirm" class="action primary" aria-label="確定換紙，現在的筆跡將清除" title="確定換紙"><span aria-hidden="true">📄 ✓</span><span class="sr-only">確定換紙</span></button></div></dialog><p id="reward-status" class="sr-only" role="status"></p>
-<audio id="soundtrack" preload="none" hidden></audio><script type="module" src="app.js"></script></body></html>
+<audio id="tutorial-voice" preload="none" hidden></audio><audio id="soundtrack" preload="none" hidden></audio><script type="module" src="app.js"></script></body></html>

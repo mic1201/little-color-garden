@@ -12,6 +12,7 @@ import {TOOLS, STAMPS} from './engine.js';
 
 const KEY = 'little-color-garden-avatar-v1';
 const IDLE_DELAY = 3000;
+const practiceStroke = {x: 85, y: 77, width: 70, height: 54};
 const DEFAULT_BACKGROUND = '#fff8eb';
 const people = ['boy', 'girl'];
 const colors = [['莓果紅','#ef7790'], ['芒果黃','#edb247'], ['薄荷綠','#4faf85'], ['海水藍','#4b9dc6'], ['芋頭紫','#9873cf'], ['奶油白',DEFAULT_BACKGROUND]];
@@ -106,7 +107,7 @@ function itemIcon(piece, size = 72) {
   return canvas;
 }
 
-export function createGameAvatar({board, canInteract, onEditorChange}) {
+export function createGameAvatar({board, canInteract, onEditorChange, onAvatarChoice, onTutorialAction}) {
   const $ = selector => document.querySelector(selector);
   let stored;
   try { stored = JSON.parse(localStorage.getItem(KEY)); } catch { /* Start with a fresh character. */ }
@@ -137,6 +138,7 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
 
   let collection = new Set();
   let testOutfits;
+  let tutorialProfile;
   let fittingOutfit = {};
   let category = wardrobe[0];
   let color = colors[0][1];
@@ -175,6 +177,7 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
     drawPlayer
   });
   function save() {
+    if (tutorialProfile) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch { status.textContent = '主角暫存空間不足，這次造型會先保留在畫面上。'; }
   }
@@ -256,7 +259,7 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
     }, t, false, decorate);
   }
 
-  const readyToAnimate = () => editing && !pending && !document.hidden &&
+  const readyToAnimate = () => editing && !tutorialProfile && !pending && !document.hidden &&
     !document.querySelector('dialog[open], #reward-tray:not([hidden])');
   function idleFrame(now) {
     frameId = 0;
@@ -338,6 +341,7 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
       button.onclick = () => {
         fittingOutfit[category.slot] = piece.id;
         updateFitting();
+        onTutorialAction?.('item', button);
       };
       return button;
     }));
@@ -356,7 +360,10 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
   }
   equip.onclick = () => {
     const selected = fittingOutfit[category.slot];
-    if (selected) applyOutfit(selected);
+    if (selected && !equip.disabled) {
+      applyOutfit(selected);
+      onTutorialAction?.('equip', equip);
+    }
   };
   unequip.onclick = () => applyOutfit();
 
@@ -415,19 +422,26 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
     const {x, y, scale} = portraitLayout();
     return {x: (event.clientX - bounds.left - x) / scale, y: (event.clientY - bounds.top - y) / scale};
   }
+  function inPracticeStroke({x, y}) {
+    return x >= practiceStroke.x && x <= practiceStroke.x + practiceStroke.width &&
+      y >= practiceStroke.y && y <= practiceStroke.y + practiceStroke.height;
+  }
   function appendPoint(point) {
+    if (tutorialProfile && !inPracticeStroke(point)) return;
     if (point.x < 0 || point.x > AVATAR_W || point.y < 0 || point.y > AVATAR_H) return;
     const lastPoint = pending.points.at(-1);
     if (!lastPoint || Math.hypot(point.x - lastPoint.x, point.y - lastPoint.y) >= 1) pending.points.push(point);
   }
   portrait.onpointerdown = event => {
     if (!editing || !rect || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0) || pending) return;
+    const point = portraitPoint(event);
+    if (tutorialProfile && !inPracticeStroke(point)) return;
     event.preventDefault();
     cancelIdle();
     pointer = event.pointerId;
     portrait.setPointerCapture(pointer);
     pending = {color, tool, stamp, seed:crypto.getRandomValues(new Uint32Array(1))[0], outfit:{...gear}, points:[]};
-    appendPoint(portraitPoint(event));
+    appendPoint(point);
     updatePortrait();
   };
   portrait.onpointermove = event => {
@@ -442,10 +456,12 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
       if (profile().strokes.length > 120) profile().strokes.shift();
       save();
     }
+    const drewLine = commit && pending.points.length > 1;
     pending = undefined;
     pointer = undefined;
     updatePortrait();
     resetIdle();
+    if (drewLine) onTutorialAction?.('stroke', portrait);
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     portrait.addEventListener(event, e => {
@@ -483,10 +499,12 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
     const person = button.dataset.avatarPerson;
     drawAvatar(button.querySelector('canvas').getContext('2d'), person, {}, null);
     button.onclick = () => {
+      const firstChoice = !state.person;
       state.person = person;
       updatePortrait();
       chooser.close();
       setEditing(true);
+      onAvatarChoice?.(firstChoice);
       save();
       resetIdle();
     };
@@ -504,8 +522,9 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
     delete patternButton.dataset.newAvatar;
     renderCloset();
     closet.showModal();
+    onTutorialAction?.('closet', closet);
   };
-  $('#avatar-close').onclick = () => closet.close();
+  $('#avatar-close').onclick = () => { closet.close(); onTutorialAction?.('close', closet); };
   $('#avatar-change').onclick = () => { closet.close(); showChooser(); };
   chooserClose.onclick = () => chooser.close();
   chooser.addEventListener('cancel', event => { if (!state.person) event.preventDefault(); });
@@ -540,6 +559,38 @@ export function createGameAvatar({board, canInteract, onEditorChange}) {
       else if (state.editorOpen) setEditing(true);
     },
     showDrawing() { setEditing(false); },
+    tutorialStrokeRect() {
+      const bounds = portrait.getBoundingClientRect();
+      const {x, y, scale} = portraitLayout();
+      return {
+        x: bounds.left + x + practiceStroke.x * scale,
+        y: bounds.top + y + practiceStroke.y * scale,
+        width: practiceStroke.width * scale, height: practiceStroke.height * scale,
+      };
+    },
+    beginTutorial() {
+      tutorialProfile = {profile: state.profiles[state.person], color, tool, stamp, category};
+      state.profiles[state.person] = {...tutorialProfile.profile, equipped: {}, strokes: [], stickers: []};
+      color = colors[0][1];
+      tool = 'marker';
+      stamp = 'star';
+      category = wardrobe.find(group => group.slot === 'hat');
+      $('#avatar-current-color').style.background = colorSwatch(color);
+      updatePortrait();
+    },
+    endTutorial(hat) {
+      if (!tutorialProfile) return;
+      setEditing(false);
+      state.profiles[state.person] = tutorialProfile.profile;
+      ({color, tool, stamp, category} = tutorialProfile);
+      tutorialProfile = undefined;
+      if (hat) {
+        profile().equipped.hat = hat;
+        save();
+      }
+      $('#avatar-current-color').style.background = colorSwatch(color);
+      updatePortrait();
+    },
     pauseEditor() { if (editing) { finishStroke(true); cancelIdle(); } },
     resumeEditor() { if (editing) resetIdle(); },
     exportCanvas(blank = false) {

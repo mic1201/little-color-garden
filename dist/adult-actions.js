@@ -114,7 +114,7 @@ function setupDrawingAd(document, ads, compareFormats, defaultFormat) {
   };
 }
 
-export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
+export function setupAdultActions(document, capacitor, onBoardAccessChanged, onParentAuthorized) {
   const byId = (id) => document.querySelector(`#${id}`);
   const parent = byId('parent-dialog');
   const parentTools = byId('parent-tools');
@@ -251,6 +251,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged) {
       parentGate.hidden = true;
       parentTools.hidden = false;
       settingsTimer = setTimeout(() => parent.close(), 120_000);
+      onParentAuthorized?.();
       if (openPurchasesAfterGate) {
         openPurchasesAfterGate = false;
         return openPurchaseSettings();

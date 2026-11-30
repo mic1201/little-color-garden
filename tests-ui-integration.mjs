@@ -1,17 +1,60 @@
-import {setupAdultActions} from './dist/adult-actions.js';
-import * as spectrumFunctions from './dist/color-spectrum.js';
-import {createMusic} from './dist/music.js';
-import * as paper from './dist/paper.js';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import * as fillRegions from './dist/fill-regions.js';
-import * as fills from './dist/fills.js';
-import * as numberGuides from './dist/number-patterns.js';
 import * as brushUI from './dist/brush-ui.js';
-import * as viewport from './dist/viewport.js';import fs from 'node:fs';import assert from 'node:assert/strict';import * as engine from './dist/engine.js';import * as pats from './dist/patterns.js';
+import * as engine from './dist/engine.js';
+import * as fills from './dist/fills.js';
+import * as pats from './dist/patterns.js';
 const els=new Map(),store=new Map(),context=new Proxy({},{get:(t,k)=>t[k]||(()=>{}),set:(t,k,v)=>(t[k]=v,true)});
 context.createLinearGradient=()=>({addColorStop(){}});
 globalThis.Image=class {set src(v){queueMicrotask(()=>this.onload())}};
 class E{constructor(){this.style={};this.dataset={};this.children=[];this.events={};this.attrs={};this.open=false;this.classList={toggle(){}}}setAttribute(k,v){this.attrs[k]=v}append(...x){this.children.push(...x)}replaceChildren(...x){this.children=x}addEventListener(k,f){this.events[k]=f}play(){return Promise.resolve()}pause(){}focus(){}click(){}toBlob(cb){cb(new Blob(["png"],{type:"image/png"}))}getContext(){return context}getBoundingClientRect(){return {left:10,top:20,width:500,height:450}}setPointerCapture(id){this.cap=id}hasPointerCapture(id){return this.cap===id}releasePointerCapture(){this.cap=null}showModal(){this.open=true}close(){this.open=false;this.classList={toggle(){}}}}
-const get=s=>{if(!els.has(s))els.set(s,new E);return els.get(s)};const document={querySelector:get,createElement:()=>new E,querySelectorAll:s=>[...els.values()].flatMap(e=>e.children).filter(e=>e.className===s.slice(1)),addEventListener(){},hidden:false,documentElement:new E,body:new E};let timers=[];const window={addEventListener(){}};const localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};let src=fs.readFileSync('./dist/app.js','utf8').replace(/^import .*;\n/gm,'');src+='\nreturn {getState:()=>state, getActive:()=>active,save,render,finish,exportMarkup,fit,getView:()=>view};';const keys=[...Object.keys(paper),...Object.keys(engine),...Object.keys(pats),...Object.keys(viewport),...Object.keys(brushUI),...Object.keys(numberGuides),...Object.keys(fillRegions),...Object.keys(fills),...Object.keys(spectrumFunctions),'createMusic','setupAdultActions'];const run=new Function(...keys,'document','window','localStorage','requestAnimationFrame','setTimeout','clearTimeout',src);const api=run(...Object.values(paper),...Object.values(engine),...Object.values(pats),...Object.values(viewport),...Object.values(brushUI),...Object.values(numberGuides),...Object.values(fillRegions),...Object.values(fills),...Object.values(spectrumFunctions),createMusic,setupAdultActions,document,window,localStorage,()=>1,f=>(timers.push(f),timers.length),()=>{});
+const get = selector => {
+  if (!els.has(selector)) els.set(selector, new E);
+  return els.get(selector);
+};
+const document = {
+  querySelector: get,
+  createElement: () => new E,
+  querySelectorAll: selector => [...els.values()].flatMap(el => el.children)
+    .filter(el => el.className === selector.slice(1)),
+  addEventListener() {},
+  hidden: false,
+  documentElement: new E,
+  body: new E,
+};
+const window = {addEventListener() {}};
+const localStorage = {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value)};
+
+const appURL = new URL('./dist/app.js', import.meta.url);
+// Data URLs have no directory. Keep the app's imports and resolve them from its real file.
+const appSource = readFileSync(appURL, 'utf8').replace(
+  /^(import\s[^\r\n]*?\sfrom\s+)(['"])(\.\/[^'"]+)\2/gm,
+  (_, declaration, quote, path) => `${declaration}${quote}${new URL(path, appURL).href}${quote}`,
+);
+let appInstance = 0;
+
+async function loadApp() {
+  globalThis.gardenUiTestBrowser = {
+    document, window, localStorage,
+    requestAnimationFrame: () => 1,
+    setTimeout: () => 1,
+    clearTimeout() {},
+  };
+  const source = `
+    const {document, window, localStorage, requestAnimationFrame, setTimeout, clearTimeout} = globalThis.gardenUiTestBrowser;
+    ${appSource}
+    export {save, exportMarkup, fit};
+    export const getState = () => state, getActive = () => active, getView = () => view;
+  `;
+  try {
+    return await import(`data:text/javascript,${encodeURIComponent(source)}#${++appInstance}`);
+  } finally {
+    delete globalThis.gardenUiTestBrowser;
+  }
+}
+
+const api = await loadApp();
 const cv=get('#ink');const event=(id,x,y,more={})=>({pointerId:id,clientX:x,clientY:y,pointerType:'touch',isPrimary:true,preventDefault(){},...more});cv.events.pointerdown(event(1,10,20));cv.events.pointermove(event(1,260,245));cv.events.pointerdown(event(2,200,200,{isPrimary:false}));assert.equal(api.getActive().points.length,2);cv.events.pointerup(event(2,200,200));assert.equal(api.getState().strokes.length,0);cv.events.pointerup(event(1,260,245));assert.equal(api.getState().strokes.length,1);assert.deepEqual(api.getState().strokes[0].points[1],{x:500,y:450});get('#undo').onclick();assert.equal(api.getState().strokes.length,0);get('#redo').onclick();assert.equal(api.getState().strokes.length,1);const cat=get('#patterns').children.find(e=>e.dataset.id==='cat-clean');cat.onclick();assert(get('#confirm-dialog').open);get('#cancel').onclick();assert.equal(api.getState().strokes.length,1);cat.onclick();get('#confirm').onclick();assert.equal(api.getState().pattern,'cat-clean');assert.equal(api.getState().strokes.length,0);api.save();assert.equal(JSON.parse([...store.values()][0]).pattern,'cat-clean');console.log('PASS fake DOM pointer mapping, multi-touch guard, finish, undo/redo, pattern confirmation cancel/confirm, serialized local save');
 
 await get("#export").onclick();assert.equal(get("#export-preview").children.length,2);assert.match(get("#export-preview").children[1].download,/png$/);assert.equal(get("#export").disabled,false);console.log("PASS fake DOM export resolves and exposes downloadable preview (pixel composition not tested)");
@@ -253,7 +296,7 @@ window.Capacitor = {
     },
   }},
 };
-const restored = run(...Object.values(paper),...Object.values(engine),...Object.values(pats),...Object.values(viewport),...Object.values(brushUI),...Object.values(numberGuides),...Object.values(fillRegions),...Object.values(fills),...Object.values(spectrumFunctions),createMusic,setupAdultActions,document,window,localStorage,()=>1,()=>1,()=>{});
+const restored = await loadApp();
 assert.equal(restored.getState().pattern, previousArt.pattern);
 assert.equal(restored.getState().fillMode, true);
 assert.equal(bucketTool().attrs['aria-pressed'],'true');
@@ -311,7 +354,7 @@ window.Capacitor = {
   }},
 };
 window.navigator = {onLine: true};
-const ios = run(...Object.values(paper),...Object.values(engine),...Object.values(pats),...Object.values(viewport),...Object.values(brushUI),...Object.values(numberGuides),...Object.values(fillRegions),...Object.values(fills),...Object.values(spectrumFunctions),createMusic,setupAdultActions,document,window,localStorage,()=>1,()=>1,()=>{});
+const ios = await loadApp();
 assert.equal(iosAdPreloads, 1);
 assert.equal(get('#test-ads-privacy').hidden, false);
 const iosBoard = get('#patterns').children.find(p=>p.dataset.id==='rabbit-garden-v2-clean');
@@ -352,7 +395,7 @@ window.Capacitor = {
     addListener(_name, callback) { onStoreEntitlement = callback; },
   }},
 };
-const paidIos = run(...Object.values(paper),...Object.values(engine),...Object.values(pats),...Object.values(viewport),...Object.values(brushUI),...Object.values(numberGuides),...Object.values(fillRegions),...Object.values(fills),...Object.values(spectrumFunctions),createMusic,setupAdultActions,document,window,localStorage,()=>1,()=>1,()=>{});
+const paidIos = await loadApp();
 await new Promise(setImmediate);
 assert.equal(checkedAccess, 1);
 assert.equal(checkedPrice, 0);

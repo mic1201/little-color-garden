@@ -1,6 +1,6 @@
 import {beginPaper, includePoint, ORIGINAL_PAPER, paperPoint, rasterSize} from './paper.js';
 import {createPaintProgress, REWARD_THRESHOLD} from './reward-progress.js';
-import {createMotionScene, drawMotionScene, motionFor, motionPartAt, transformSticker} from './reward-motion.js';
+import {createMotionScene, drawMotionScene, fruitBiteCycle, motionFor, motionPartAt, transformSticker} from './reward-motion.js';
 import {createPlacedSticker, placedStickerArt, stickerById, stickerIcon, stickers, STICKER_SIZE, SVG_NS} from './reward-stickers.js';
 import {itemById} from './avatar-art.js';
 
@@ -126,7 +126,7 @@ function ghostAt({x, y}, scale = 1) {
   return `translate(${x - 28}px,${y - 28}px) scale(${scale})`;
 }
 
-export function createRewards({board, ink, getState, motionArtwork, canCelebrate, save, avatar, testTools = false, confirm}) {
+export function createRewards({board, ink, getState, motionArtwork, canCelebrate, save, avatar, testTools = false, confirm, onTutorialAction, canRemoveAvatarSticker = () => true}) {
   const hud = board.querySelector('#reward-hud');
   const progress = board.querySelector('#reward-progress');
   const playback = board.querySelector('#reward-playback');
@@ -227,7 +227,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     element.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${scaleX * ratio} ${scaleY * ratio}) translate(-32 -32)`);
   }
 
-  function finishFlight() {
+  function finishFlight(completed = false) {
     if (!flyingReward) return;
     const flight = flyingReward;
     flyingReward = null;
@@ -246,6 +246,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       if (tray.hidden) trayButton.dataset.new = '';
       status.textContent = `收集到${stickerById.get(flight.id).name}，可以打開裝飾品拖到畫布。`;
     }
+    if (completed) flight.onComplete?.();
   }
 
   function cancelResume() {
@@ -299,10 +300,11 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     finishFlight();
   }
 
-  async function play(manual = false) {
-    if (drawingPointer !== undefined) return;
+  async function play(manual = false, duration, onComplete) {
+    if (drawingPointer !== undefined || flyingReward) return;
     if (!canPlay() || (reducedMotion.matches && !manual)) {
       updatePlayback(false);
+      onComplete?.();
       return;
     }
     cancelResume();
@@ -320,6 +322,11 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       avatar?.begin();
       function next(now) {
         motionTime = (now - started) / 1000;
+        if (duration && motionTime >= duration) {
+          stop();
+          onComplete?.();
+          return;
+        }
         beginPaper(context, motionLayer, area);
         drawMotionScene(context, scene, motionTime);
         avatar?.playFrame(snapshot.pattern, parts, motionTime);
@@ -333,21 +340,22 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       if (ticket !== generation) return;
       stop();
       status.textContent = '動畫暫時無法播放，可以繼續作畫。';
+      onComplete?.();
     }
   }
 
-  function showChest(id, item, piece) {
+  function showChest(id, item, piece, onComplete) {
     if (item) {
       item.dataset.arriving = '';
       item.tabIndex = -1;
     }
-    const flight = {id, item, piece};
+    const flight = {id, item, piece, onComplete};
     flyingReward = flight;
     celebration.hidden = false;
     flight.sound = setTimeout(audio.play, 605);
     flight.launch = setTimeout(() => {
       if (reducedMotion.matches) {
-        finishFlight();
+        finishFlight(true);
         return;
       }
       const center = centerOf(chest);
@@ -356,7 +364,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       const end = centerOf(piece ? avatar.button : tray.hidden ? trayButton : item);
       flight.ghost = stickerGhost(id, piece && avatar.createIcon(piece.id));
       if (!flight.ghost.animate) {
-        finishFlight();
+        finishFlight(true);
         return;
       }
       flight.animation = flight.ghost.animate([
@@ -365,15 +373,14 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
         {transform: ghostAt(end, .57), opacity: 1, filter: 'drop-shadow(0 0 2px #fff5ab)'}
       ], {duration: 1380, easing: 'ease-in-out', fill: 'both'});
       flight.animation.finished.then(() => {
-        if (flyingReward === flight) finishFlight();
+        if (flyingReward === flight) finishFlight(true);
       }).catch(() => {});
     }, reducedMotion.matches ? 945 : 1230);
   }
 
-  function award() {
+  function award(id = chooseReward(collected, Math.random, Boolean(avatar)), onComplete, onChest) {
     reward.completed = true;
-    const id = chooseReward(collected, Math.random, Boolean(avatar));
-    if (id) collected.push(id);
+    if (id && !collected.includes(id)) collected.push(id);
     persist();
     if (id) {
       const piece = outfitPiece(id);
@@ -383,9 +390,13 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
         inventory.insertBefore(item, inventory.querySelector('[data-locked]'));
       }
       updateCollectionDisplay();
-      showChest(id, item, piece);
+      void play(false, fruitBiteCycle, () => {
+        onChest?.();
+        showChest(id, item, piece, onComplete);
+      });
+      return;
     }
-    void play();
+    void play(false, fruitBiteCycle, onComplete);
   }
 
   function sync() {
@@ -505,7 +516,10 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     }
     event.preventDefault();
     if (drag.sticker) {
-      if (drag.editor) drag.editor.preview(drag.node, event.clientX + drag.offset.x, event.clientY + drag.offset.y);
+      if (drag.editor) {
+        drag.editor.preview(drag.node, event.clientX + drag.offset.x, event.clientY + drag.offset.y);
+        onTutorialAction?.('dragging', drag.id);
+      }
       else poseSticker(drag.node, positionFromEvent(event, board.getBoundingClientRect(), drag.offset));
     } else {
       drag.ghost.style.transform = ghostAt({x: event.clientX, y: event.clientY});
@@ -518,7 +532,10 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
 
   function cancelDrag() {
     if (!drag) return;
-    if (drag.editor) avatar.resumeEditor();
+    if (drag.editor) {
+      avatar.resumeEditor();
+      if (drag.sticker) onTutorialAction?.('dragging', drag.id);
+    }
     else if (drag.sticker) poseSticker(drag.node, drag.sticker);
     drag.ghost?.remove();
     delete tray.dataset.dragging;
@@ -540,12 +557,18 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       const {clientX: x, clientY: y} = event;
       if (sticker && (inRect(x, y, trayButton.getBoundingClientRect()) ||
           (!tray.hidden && inRect(x, y, tray.getBoundingClientRect())))) {
-        if (editor) editor.remove(sticker);
-        else removeSticker(sticker);
+        if (editor) {
+          if (canRemoveAvatarSticker()) editor.remove(sticker);
+        } else removeSticker(sticker);
       } else if (inRect(x, y, rect)) {
         if (editor) {
-          if (sticker) editor.move(sticker, x + offset.x, y + offset.y);
-          else if (addAvatarSticker(id, x, y)) setTrayOpen(false);
+          if (sticker) {
+            if (editor.move(sticker, x + offset.x, y + offset.y)) onTutorialAction?.('moved', id);
+          }
+          else if (addAvatarSticker(id, x, y)) {
+            setTrayOpen(false);
+            onTutorialAction?.('placed', id);
+          }
         } else {
           const point = positionFromEvent(event, rect, offset);
           if (sticker) savePlacement(sticker, point);
@@ -589,6 +612,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       if (placed) {
         setTrayOpen(false);
         placed.focus();
+        if (avatar?.editing) onTutorialAction?.('placed', id);
       }
     };
     return item;
@@ -637,8 +661,9 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     event.preventDefault();
     const {x, y} = centerOf(node);
     avatar.pauseEditor();
-    if (delta) editor.move(sticker, x + delta[0] * 12, y + delta[1] * 12);
-    else {
+    if (delta) {
+      if (editor.move(sticker, x + delta[0] * 12, y + delta[1] * 12)) onTutorialAction?.('moved', sticker.id);
+    } else if (canRemoveAvatarSticker()) {
       editor.remove(sticker);
       trayButton.focus();
     }
@@ -670,7 +695,10 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       void play(true);
     }
   };
-  trayButton.onclick = () => setTrayOpen(tray.hidden);
+  trayButton.onclick = () => {
+    setTrayOpen(tray.hidden);
+    if (!tray.hidden) onTutorialAction?.('tray');
+  };
   resetCollection.onclick = async () => {
     const confirmed = await confirm('要重置裝飾品收藏嗎？', '重置後可用「還原收藏」取回這次移除的裝飾品。', '重置收藏');
     if (!confirmed || !confirmed()) return;
@@ -721,5 +749,15 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     }
   });
 
-  return {sync, resize, stop, drawingStarted};
+  return {sync, resize, stop, drawingStarted,
+    giveTutorialSticker(id) {
+      if (collected.includes(id)) return;
+      collected.push(id);
+      renderInventory();
+    },
+    playTutorialReward(id, onComplete, onChest) {
+      sync();
+      award(id, onComplete, onChest);
+    }
+  };
 }

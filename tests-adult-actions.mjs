@@ -253,6 +253,7 @@ const iosStore = {
   },
   async lockParent() { lockRequests++; },
 };
+let authorizedParentOpens = 0;
 const iosActions = setupAdultActions(iosDocument, {
   getPlatform: () => 'ios',
   isPluginAvailable: (name) => ['DrawingStore', 'PaperTestAds'].includes(name),
@@ -264,7 +265,7 @@ const iosActions = setupAdultActions(iosDocument, {
     async positionDrawingAd(position) { iosAdPositions.push(position); },
     async hideDrawingAd() {},
   }},
-});
+}, undefined, () => { authorizedParentOpens++; });
 assert.equal(iosAdFormats[0].format, 'banner');
 assert.equal(ios('drawing-test-ad').hidden, false);
 
@@ -301,12 +302,14 @@ const cancelledGate = ios('parent-gate-retry').onclick();
 finishAuthorization({status: 'cancelled'});
 await cancelledGate;
 assert.equal(iosTools.hidden, true);
+assert.equal(authorizedParentOpens, 0);
 
 const parentPrompt = ios('parent-gate-retry').onclick();
 assert.equal(iosControls.hidden, true);
 finishAuthorization({status: 'authorized', hasPIN: false});
 await parentPrompt;
 assert.equal(iosTools.hidden, false);
+assert.equal(authorizedParentOpens, 1);
 assert.equal(ios('parent-gate').hidden, true);
 assert.equal(iosControls.hidden, true);
 await iosSettings.onclick();
