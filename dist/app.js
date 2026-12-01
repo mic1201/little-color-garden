@@ -1,4 +1,5 @@
-import {tutorialSteps, tutorialIntroText} from './tutorial-steps.js';
+import {t, english, setupLanguage} from './language.js';
+import {tutorialSteps, tutorialIntroText, englishTutorialLines} from './tutorial-steps.js';
 import {getFillRegions} from './fill-regions.js';
 import {ORIGINAL_PAPER,paperView,paperPoint,includePoint,rasterSize,beginPaper,paperMarkup} from './paper.js';
 import {createMusic} from './music.js';
@@ -13,19 +14,20 @@ import {createFocusMode} from './viewport.js';
 import {patterns,patternCategories,availablePatterns,isLegacyPattern,svgMarkup,freeBoardIds} from './patterns.js';
 import {W,H,MAX_STROKES,MAX_POINTS,coordinate,drawStroke,validDocument,backgroundColor} from './engine.js';
 const $=s=>document.querySelector(s),canvas=$('#ink'),ctx=canvas.getContext('2d'),KEY='little-color-garden-v1';
+setupLanguage(document);
 const BASIC_COLORS = [
-  ['紅色',{x:.005,y:.28}],['橘色',{x:.078,y:.5}],
-  ['黃色',{x:.15,y:.5}],['綠色',{x:.3,y:.62}],
-  ['藍色',{x:.58,y:.55}],['紫色',{x:.762,y:.6}],
-  ['黑色',{x:0,y:1}],['白色',{x:0,y:0}]
+  ['red',t('紅色'),{x:.005,y:.28}],['orange',t('橘色'),{x:.078,y:.5}],
+  ['yellow',t('黃色'),{x:.15,y:.5}],['green',t('綠色'),{x:.3,y:.62}],
+  ['blue',t('藍色'),{x:.58,y:.55}],['purple',t('紫色'),{x:.762,y:.6}],
+  ['black',t('黑色'),{x:0,y:1}],['white',t('白色'),{x:0,y:0}]
 ];
-let colorPosition = BASIC_COLORS[0][1];
+let colorPosition = BASIC_COLORS[0][2];
 let rewards;
 let avatar;
 let tutorial, tutorialStep;
 let stampShape='star',rainbow=false;
 let state={version:1,pattern:'blank',strokes:[]},redo=[],color=spectrumColor(colorPosition),tool='marker',size=20,active=null,pointer=null,frame=0,saving=0,confirmAction=null,exportUrl=null,restoreMessage='',saveFailed=false;
-try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(validDocument(parsed,patterns.map(p=>p.id))&&validFills(parsed)){const {numbers,...drawing}=parsed;state={...drawing,fillMode:drawing.fillMode??(numbers===true)}}else restoreMessage='舊暫存無法讀取；請另存喜歡的作品。'}}catch{restoreMessage='瀏覽器無法讀取暫存，離開前請儲存圖片。'}
+try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(validDocument(parsed,patterns.map(p=>p.id))&&validFills(parsed)){const {numbers,...drawing}=parsed;state={...drawing,fillMode:drawing.fillMode??(numbers===true)}}else restoreMessage=t('舊暫存無法讀取；請另存喜歡的作品。')}}catch{restoreMessage=t('瀏覽器無法讀取暫存，離開前請儲存圖片。')}
 let view={...ORIGINAL_PAPER};
 let history=[...(state.fills||[]).map(fill=>({kind:'fill',region:fill.region,before:null,after:fill})),...state.strokes.map(stroke=>({kind:'stroke',stroke}))];
 const liveInk=document.createElement('canvas');liveInk.width=W;liveInk.height=H;const liveInkCtx=liveInk.getContext('2d');
@@ -39,13 +41,13 @@ function rememberPoint(p){state.paper=includePoint(state.paper,p,size*2)}
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 function storageWarning(message){$('#save-status').textContent=message;$('#storage-warning').hidden=false}
 $('#storage-warning').onclick=()=>{finish();return adultActions.openParent()};
-function save(){clearTimeout(saving);if(tutorial)return;try{localStorage.setItem(KEY,JSON.stringify(state));saveFailed=false;$('#storage-warning').hidden=true;$('#save-status').textContent='✓ 已暫存在這台裝置'}catch{saveFailed=true;storageWarning('暫存空間不足，請大人儲存圖片。')}}
+function save(){clearTimeout(saving);if(tutorial)return;try{localStorage.setItem(KEY,JSON.stringify(state));saveFailed=false;$('#storage-warning').hidden=true;$('#save-status').textContent=t('✓ 已暫存在這台裝置')}catch{saveFailed=true;storageWarning(t('暫存空間不足，請大人儲存圖片。'))}}
 function changed(){dirty=true;render();if(tutorial)return;rewards?.stop();rewards?.sync();clearTimeout(saving);saving=setTimeout(save,300)}
 function finish(){if(pointer===null)return;const id=pointer;pointer=null;if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);if(active?.points.length){state.strokes.push(active);history.push({kind:'stroke',stroke:active});redo=[];if(tutorialStep==='stroke'&&active.points.length>1)showTutorialStep('bucket')}active=null;changed()}
 function setPattern(id){finish();avatar?.showDrawing();state={version:1,pattern:id,background:backgroundColor(state),fillMode:state.fillMode===true,strokes:[],rewardCollection:state.rewardCollection,rewardCollectionBackup:state.rewardCollectionBackup};history=[];redo=[];syncPaper();changed()}
 function syncPaper() {
   const p = patterns.find(p => p.id === state.pattern);
-  $('#picture-title').textContent = p.icon + ' ' + p.name;
+  $('#picture-title').textContent = p.icon + ' ' + t(p.name);
   document.querySelectorAll('.pattern').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === state.pattern)));
   filterPatterns();
   syncTool();
@@ -71,7 +73,7 @@ function syncTool() {
     entry.setAttribute('aria-pressed', String(entry.dataset.stamp === selectedStamp));
   }
   canvas.setAttribute('aria-label', state.fillMode
-    ? '點填色畫布，選色後點圖案區塊或畫紙背景' : '畫畫區，用手指或觸控筆拖曳繪畫');
+    ? t('點填色畫布，選色後點圖案區塊或畫紙背景') : t('畫畫區，用手指或觸控筆拖曳繪畫'));
 }
 $('#brush-summary').onclick = () => {
   finish();
@@ -117,7 +119,7 @@ for (const [id,icon,name] of stamps) {
   button.className = 'stamp-choice';
   button.dataset.stamp = id;
   button.textContent = icon;
-  button.setAttribute('aria-label',name+'印章');
+  button.setAttribute('aria-label',english ? name+' stamp' : name+'印章');
   button.setAttribute('aria-pressed',String(id===stampShape));
   button.onclick = () => {
     finish();
@@ -128,13 +130,13 @@ for (const [id,icon,name] of stamps) {
   };
   stampOptions.append(button);
 }
-const brushSizes = [[9,'細筆',5],[20,'中筆',10],[38,'粗筆',17]];
+const brushSizes = [[9,t('細筆'),5],[20,t('中筆'),10],[38,t('粗筆'),17]];
 const sizePicker = $('#size-picker');
 const sizeOpen = $('#size-open');
 function syncSize() {
   const [,label] = brushSizes.find(([value]) => value === size);
-  sizeOpen.setAttribute('aria-label', '畫筆粗細，目前是'+label);
-  sizeOpen.title = '畫筆粗細';
+  sizeOpen.setAttribute('aria-label', english ? 'Brush size: '+label : '畫筆粗細，目前是'+label);
+  sizeOpen.title = t('畫筆粗細');
   sizeOpen.dataset.size = size;
   for(const option of document.querySelectorAll('.size')) {
     option.setAttribute('aria-pressed', String(Number(option.dataset.size) === size));
@@ -170,7 +172,7 @@ function updatePatternLocks() {
   for (const button of document.querySelectorAll('.pattern')) {
     const locked = isBoardLocked(button.dataset.id);
     button.setAttribute('data-locked', String(locked));
-    button.setAttribute('aria-label', button.title + (locked ? '畫紙（已上鎖）' : '畫紙'));
+    button.setAttribute('aria-label', english ? button.title + (locked ? ' page (locked)' : ' page') : button.title + (locked ? '畫紙（已上鎖）' : '畫紙'));
   }
 }
 $('#locked-board-parent').onclick = () => {
@@ -179,8 +181,8 @@ $('#locked-board-parent').onclick = () => {
   void adultActions.openBoardPurchase();
 };
 function filterPatterns(){document.querySelectorAll('.pattern').forEach(b=>{b.hidden=(b.dataset.legacy==='true'&&b.dataset.id!==state.pattern)||(patternCategory!=='all'&&b.dataset.category!==patternCategory)});document.querySelectorAll('.category-choice').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===patternCategory)));requestAnimationFrame(fit)}
-for(const c of [{id:'all',name:'全部',icon:'✨'},...patternCategories]){const b=document.createElement('button');b.className='category-choice';b.dataset.id=c.id;b.textContent=c.icon;b.title=c.name+'圖案';b.setAttribute('aria-label',c.name+'圖案');b.setAttribute('aria-pressed',String(c.id==='all'));b.onclick=()=>{finish();patternCategory=c.id;filterPatterns()};$('#pattern-categories').append(b)}
-for(const p of availablePatterns(state.pattern)){const b=document.createElement('button');const legacy=isLegacyPattern(p.id);const caption=legacy?p.name+'（舊稿）':p.name;b.className='pattern';b.dataset.id=p.id;b.dataset.category=p.category;b.dataset.legacy=String(legacy);b.setAttribute('aria-pressed',String(p.id===state.pattern));b.innerHTML=(p.id==='blank'?'<span class="blank-icon">✨</span>':outlineMarkup(p.id))+`<span class="${legacy?'legacy-caption':'sr-only'}">${legacy?'舊稿':p.name}</span>`;b.setAttribute('aria-label',caption+'畫紙');b.title=caption;b.onclick=()=>{
+for(const c of [{id:'all',name:t('全部'),icon:'✨'},...patternCategories]){const b=document.createElement('button');b.className='category-choice';b.dataset.id=c.id;b.textContent=c.icon;b.title=english?t(c.name):c.name+'圖案';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(c.id==='all'));b.onclick=()=>{finish();patternCategory=c.id;filterPatterns()};$('#pattern-categories').append(b)}
+for(const p of availablePatterns(state.pattern)){const b=document.createElement('button');const legacy=isLegacyPattern(p.id);const caption=t(p.name)+(legacy?(english?' (Original)':'（舊稿）'):'');b.className='pattern';b.dataset.id=p.id;b.dataset.category=p.category;b.dataset.legacy=String(legacy);b.setAttribute('aria-pressed',String(p.id===state.pattern));b.innerHTML=(p.id==='blank'?'<span class="blank-icon">✨</span>':outlineMarkup(p.id))+`<span class="${legacy?'legacy-caption':'sr-only'}">${legacy?t('舊稿'):t(p.name)}</span>`;b.setAttribute('aria-label',english?caption+' page':caption+'畫紙');b.title=caption;b.onclick=()=>{
   if (tutorial) {
     if (p.id !== tutorialPaper) return;
     if (tutorialStep === 'drawing-choice') {
@@ -228,10 +230,10 @@ for(const p of availablePatterns(state.pattern)){const b=document.createElement(
     openPaper();
     paperAds.showPaperAd().catch(() => {});
   };
-  if(state.strokes.length||state.fills?.length||active)ask('換一張圖案嗎？','這張畫會被換掉。喜歡的作品，先請大人幫忙存成圖片。',switchPaper,p.id);
+  if(state.strokes.length||state.fills?.length||active)ask(t('換一張圖案嗎？'),t('這張畫會被換掉。喜歡的作品，先請大人幫忙存成圖片。'),switchPaper,p.id);
   else return switchPaper();
 };$('#patterns').append(b)}
-canvas.addEventListener('pointerdown',e=>{if(pointer!==null||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;if(tutorial && !insideTutorialCanvas(e.clientX,e.clientY))return;e.preventDefault();if(!tutorial)rewards?.drawingStarted(e.pointerId);if(state.fillMode){const point=pointAt(e.clientX,e.clientY,canvas.getBoundingClientRect());fillAt(point);return}if(state.strokes.length>=MAX_STROKES||state.strokes.reduce((n,s)=>n+s.points.length,0)>=MAX_POINTS-15000){storageWarning('這張畫很豐富了！請大人儲存，再開新畫。');return}pointer=e.pointerId;canvas.setPointerCapture(pointer);active={tool,color,rainbow:tool!=='eraser'&&rainbow,size,stamp:stampShape,seed:crypto.getRandomValues(new Uint32Array(1))[0],points:[pointAt(e.clientX,e.clientY,canvas.getBoundingClientRect())]};rememberPoint(active.points[0]);schedule()});
+canvas.addEventListener('pointerdown',e=>{if(pointer!==null||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;if(tutorial && !insideTutorialCanvas(e.clientX,e.clientY))return;e.preventDefault();if(!tutorial)rewards?.drawingStarted(e.pointerId);if(state.fillMode){const point=pointAt(e.clientX,e.clientY,canvas.getBoundingClientRect());fillAt(point);return}if(state.strokes.length>=MAX_STROKES||state.strokes.reduce((n,s)=>n+s.points.length,0)>=MAX_POINTS-15000){storageWarning(t('這張畫很豐富了！請大人儲存，再開新畫。'));return}pointer=e.pointerId;canvas.setPointerCapture(pointer);active={tool,color,rainbow:tool!=='eraser'&&rainbow,size,stamp:stampShape,seed:crypto.getRandomValues(new Uint32Array(1))[0],points:[pointAt(e.clientX,e.clientY,canvas.getBoundingClientRect())]};rememberPoint(active.points[0]);schedule()});
 canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer||!active)return;e.preventDefault();const rect=canvas.getBoundingClientRect();const events=e.getCoalescedEvents?.();for(const ev of events?.length?events:[e]){if(tutorial && !insideTutorialCanvas(ev.clientX,ev.clientY))continue;const p=pointAt(ev.clientX,ev.clientY,rect),last=active.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>1.3&&active.points.length<14999){active.points.push(p);rememberPoint(p)}}schedule()});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{if(e.pointerId===pointer)finish()});
 window.addEventListener('blur',finish);window.addEventListener('pagehide',()=>{finish();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){finish();save()}});window.addEventListener('resize',finish);
@@ -250,7 +252,7 @@ parentDialog.addEventListener('close', () => {
 $('[data-close]').onclick=()=>$('#parent-dialog').close();$('#cancel').onclick=()=>{$('#confirm-dialog').close();confirmAction=null};$('#confirm').onclick=()=>{const action=confirmAction;confirmAction=null;$('#confirm-dialog').close();return action?.()};$('#confirm-dialog').addEventListener('cancel',()=>confirmAction=null);
 $('#clear').onclick=()=>{
   $('#parent-dialog').close();
-  if(!avatar?.editing){ask('換一張乾淨的紙嗎？','現在的顏色會清掉，圖案保留。請先儲存想留下的作品。',()=>setPattern(state.pattern));return}
+  if(!avatar?.editing){ask(t('換一張乾淨的紙嗎？'),t('現在的顏色會清掉，圖案保留。請先儲存想留下的作品。'),()=>setPattern(state.pattern));return}
   const arrow = document.createElement('span');
   arrow.textContent = '→';
   const sheets = [false,true].map(blank => {
@@ -263,8 +265,8 @@ $('#clear').onclick=()=>{
     return sheet;
   });
   $('#confirm-preview').replaceChildren(sheets[0],arrow,sheets[1]);
-  $('#confirm-title').textContent = '清除主角筆跡嗎？';
-  $('#confirm-message').textContent = '清除後可以重新畫在主角身上。';
+  $('#confirm-title').textContent = t('清除主角筆跡嗎？');
+  $('#confirm-message').textContent = t('清除後可以重新畫在主角身上。');
   confirmAction = () => avatar.clearMarks();
   $('#confirm-dialog').showModal();
 };
@@ -279,7 +281,7 @@ if (paperAds) {
   window.addEventListener('online', preparePaperAd);
 }
 const exportButton = $('#export');
-const exportLabel = nativeApp ? '分享作品 PNG' : '↓ 儲存作品 PNG';
+const exportLabel = nativeApp ? t('分享作品 PNG') : t('↓ 儲存作品 PNG');
 const adultActions = setupAdultActions(document, nativeApp ? window.Capacitor : null, updatePatternLocks, syncTutorialParentDialog);
 updatePatternLocks();
 if (nativeApp) {
@@ -289,8 +291,8 @@ if (nativeApp) {
   sizeOpen.onclick = () => { finish(); sizePicker.showModal(); };
   $('#size-close').onclick = () => sizePicker.close();
   exportButton.textContent = exportLabel;
-  $('#storage-help').textContent = '畫作暫存在這個 App。移除 App 或清除 App 資料會移除暫存，喜歡的作品可以分享成 PNG。';
-  $('#export-help').textContent = '用系統分享選單儲存或傳送圖片。直向、橫向都可以畫。';
+  $('#storage-help').textContent = t('畫作暫存在這個 App。移除 App 或清除 App 資料會移除暫存，喜歡的作品可以分享成 PNG。');
+  $('#export-help').textContent = t('用系統分享選單儲存或傳送圖片。直向、橫向都可以畫。');
 }
 
 function artworkCanvas({width, height}) {
@@ -371,14 +373,14 @@ async function shareArtwork(png, confirmed) {
     reader.readAsDataURL(png);
   });
   const {uri} = await Filesystem.writeFile({
-    path: `artwork/小小畫作-${Date.now()}.png`,
+    path: `artwork/${english ? 'little-picture' : '小小畫作'}-${Date.now()}.png`,
     directory: 'CACHE',
     data: dataUrl.slice(dataUrl.indexOf(',') + 1),
     recursive: true
   });
   if (!confirmed()) return;
   try {
-    await Share.share({files: [uri], dialogTitle: '分享小小畫作'});
+    await Share.share({files: [uri], dialogTitle: t('分享小小畫作')});
   } catch (error) {
     if (error.message !== 'Share canceled') throw error;
   }
@@ -391,12 +393,12 @@ exportButton.onclick = async () => {
   }
   if (exportButton.disabled) return;
   const confirmed = nativeApp && await adultActions.confirm(
-    '要分享這張畫嗎？', '接下來會開啟裝置的分享選單。', '開啟分享選單'
+    t('要分享這張畫嗎？'), t('接下來會開啟裝置的分享選單。'), t('開啟分享選單')
   );
   if (nativeApp && (!confirmed || !confirmed())) return;
   finish();
   exportButton.disabled = true;
-  exportButton.textContent = '正在準備圖片…';
+  exportButton.textContent = t('正在準備圖片…');
   const panel = $('#export-preview');
   try {
     const png = await createArtworkPng();
@@ -404,7 +406,7 @@ exportButton.onclick = async () => {
     exportUrl = URL.createObjectURL(png);
     const preview = document.createElement('img');
     preview.src = exportUrl;
-    preview.alt = nativeApp ? '完成的畫作' : '完成的畫作，可長按儲存';
+    preview.alt = nativeApp ? t('完成的畫作') : t('完成的畫作，可長按儲存');
     panel.replaceChildren(preview);
     if (nativeApp && confirmed()) {
       try {
@@ -412,25 +414,25 @@ exportButton.onclick = async () => {
       } catch {
         const notice = document.createElement('p');
         notice.setAttribute('role', 'status');
-        notice.textContent = '暫時無法分享圖片，請再試一次。作品仍在畫布上。';
+        notice.textContent = t('暫時無法分享圖片，請再試一次。作品仍在畫布上。');
         panel.append(notice);
       }
     } else if (!nativeApp) {
       const download = document.createElement('a');
       download.href = exportUrl;
-      download.download = '我的小小畫作.png';
-      download.textContent = '下載圖片（或長按上圖儲存）';
+      download.download = t('我的小小畫作.png');
+      download.textContent = t('下載圖片（或長按上圖儲存）');
       panel.append(download);
       download.click();
     }
   } catch {
-    panel.textContent = '圖片暫時無法產生，請再試一次。作品仍在畫布上。';
+    panel.textContent = t('圖片暫時無法產生，請再試一次。作品仍在畫布上。');
   } finally {
     exportButton.disabled = false;
     exportButton.textContent = exportLabel;
   }
 };
-$('#outline').innerHTML=outlineMarkup(state.pattern);const p=patterns.find(p=>p.id===state.pattern);$('#picture-title').textContent=p.icon+' '+p.name;render();if(restoreMessage)storageWarning(restoreMessage);
+$('#outline').innerHTML=outlineMarkup(state.pattern);const p=patterns.find(p=>p.id===state.pattern);$('#picture-title').textContent=p.icon+' '+t(p.name);render();if(restoreMessage)storageWarning(restoreMessage);
 
 // Resize only the presentation; vector coordinates and the stored document stay intact.
 const app=$('.app'),board=$('#board'),paper=$('.paper-frame');
@@ -509,8 +511,8 @@ const rainbowPreview = `linear-gradient(135deg,${RAINBOW_COLORS.join(',')})`;
 function syncColorSwatch() {
   $('#current-color').style.background = rainbow ? rainbowPreview : color;
   const selected = rainbow ? undefined : basicSwatches.find(swatch => swatch.hex===color);
-  const name = rainbow ? '彩虹色' : (selected?.name || spectrumName(colorPosition));
-  colorButton.setAttribute('aria-label','選顏色，目前是'+name);
+  const name = rainbow ? t('彩虹色') : (selected?.name || spectrumName(colorPosition));
+  colorButton.setAttribute('aria-label',english ? 'Choose a color. Current color: '+name : '選顏色，目前是'+name);
   for (const swatch of basicSwatches) {
     swatch.button.setAttribute('aria-pressed',String(swatch===selected));
   }
@@ -542,10 +544,11 @@ function applyColor(position=draftColorPosition,useRainbow=false) {
   if (tutorialStep === 'color-choice') showTutorialStep('stroke');
   if (tutorialStep === 'green') showTutorialStep('fill-leaf');
 }
-const basicSwatches = BASIC_COLORS.map(([name,position]) => {
+const basicSwatches = BASIC_COLORS.map(([id,name,position]) => {
   const button = document.createElement('button');
   const hex = spectrumColor(position);
   button.className = 'basic-swatch';
+  button.dataset.color = id;
   button.style.background = hex;
   button.setAttribute('aria-label',name);
   button.title = name;
@@ -556,8 +559,8 @@ const basicSwatches = BASIC_COLORS.map(([name,position]) => {
 const rainbowSwatch = document.createElement('button');
 rainbowSwatch.className = 'basic-swatch';
 rainbowSwatch.style.background = rainbowPreview;
-rainbowSwatch.setAttribute('aria-label','彩虹色');
-rainbowSwatch.title = '彩虹色';
+rainbowSwatch.setAttribute('aria-label',t('彩虹色'));
+rainbowSwatch.title = t('彩虹色');
 rainbowSwatch.onclick = () => applyColor(colorPosition,true);
 $('#basic-colors').append(rainbowSwatch);
 
@@ -566,7 +569,7 @@ function showColorPanel(custom) {
   $('#basic-palette').hidden = custom;
   $('#spectrum-panel').hidden = !custom;
   backToBasicColors.hidden = !custom;
-  $('#color-title').textContent = custom ? '自訂顏色' : '選顏色';
+  $('#color-title').textContent = custom ? t('自訂顏色') : t('選顏色');
 }
 colorButton.onclick = () => {
   finish();
@@ -665,7 +668,7 @@ const tutorialOpen = $('#tutorial-open');
 const tutorialStop = $('#tutorial-stop');
 const tutorialSpotlight = $('#tutorial-spotlight');
 const tutorialVoice = $('#tutorial-voice');
-$('#tutorial-intro-hint').textContent = tutorialIntroText;
+$('#tutorial-intro-hint').textContent = english ? englishTutorialLines.intro : tutorialIntroText;
 let tutorialVoiceRequest;
 
 function stopTutorialVoice() {
@@ -678,7 +681,7 @@ function speakTutorial(step) {
   stopTutorialVoice();
   if (document.hidden) return;
 
-  tutorialVoice.src = `tutorial-audio/${step}.wav`;
+  tutorialVoice.src = `tutorial-audio/${english ? 'en/' : ''}${step}.wav`;
   soundtrack.volume = soundtrackVolume * .18;
   const request = tutorialVoice.play();
   tutorialVoiceRequest = request;
@@ -820,7 +823,7 @@ function showTutorialStep(step, dialog) {
   const [selector, hint] = tutorialSteps[step];
   tutorialTarget = selector ? $(selector) : null;
   tutorialTarget?.setAttribute('data-tutorial-target', '');
-  tutorialHint.textContent = hint;
+  tutorialHint.textContent = english ? englishTutorialLines[step] : hint;
   speakTutorial(step);
   (dialog ?? $('.tutorial-bar')).append(tutorialHint, tutorialStop);
   (dialog ?? app).append(tutorialSpotlight);
@@ -851,7 +854,7 @@ function startTutorial() {
   avatar?.beginTutorial();
   patternCategory = 'all';
   tool = 'marker';
-  colorPosition = BASIC_COLORS[0][1];
+  colorPosition = BASIC_COLORS[0][2];
   color = spectrumColor(colorPosition);
   size = 20;
   rainbow = false;

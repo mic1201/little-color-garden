@@ -1,17 +1,18 @@
+import {t} from './language.js';
 const PURCHASE_STATUS = {
-  purchased: '全螢幕廣告已永久移除。',
-  legacyPurchased: '廣告已永久移除。',
-  notPurchased: '此商店帳號沒有移除廣告的購買紀錄。',
-  pending: '購買等待付款或核准，完成後會自動更新。',
-  cancelled: '已取消。',
-  unavailable: '商店暫時無法使用，請稍後再試。',
+  purchased: t('全螢幕廣告已永久移除。'),
+  legacyPurchased: t('廣告已永久移除。'),
+  notPurchased: t('此商店帳號沒有移除廣告的購買紀錄。'),
+  pending: t('購買等待付款或核准，完成後會自動更新。'),
+  cancelled: t('已取消。'),
+  unavailable: t('商店暫時無法使用，請稍後再試。'),
 };
 
 const PARENT_AUTH_STATUS = {
-  incorrectAnswer: '答案不正確，請家長再試一次。',
-  invalidPIN: '家長 PIN 不正確，請再試一次。',
-  locked: '輸入錯誤次數過多，請稍後再試。',
-  unavailable: '目前無法完成家長驗證，請稍後再試。',
+  incorrectAnswer: t('答案不正確，請家長再試一次。'),
+  invalidPIN: t('家長 PIN 不正確，請再試一次。'),
+  locked: t('輸入錯誤次數過多，請稍後再試。'),
+  unavailable: t('目前無法完成家長驗證，請稍後再試。'),
 };
 
 async function getStoreState(store) {
@@ -150,8 +151,8 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   const boardStore = Boolean(store && deviceAuth && !legacyTestAds);
   const statusMessages = boardStore ? {
     ...PURCHASE_STATUS,
-    purchased: '所有畫板已解鎖。',
-    notPurchased: '此 Apple 帳號沒有解鎖畫板的購買紀錄。',
+    purchased: t('所有畫板已解鎖。'),
+    notPurchased: t('此 Apple 帳號沒有解鎖畫板的購買紀錄。'),
   } : PURCHASE_STATUS;
   const interstitialTestControls = androidTest ? androidAds : store;
   const updateDrawingAd = setupDrawingAd(document, ads, canUseAdTests,
@@ -268,12 +269,12 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
     const purchased = entitlement === 'purchased' || entitlement === 'legacyPurchased';
     buy.disabled = busy || !price || purchased || entitlement === 'pending';
     restore.disabled = busy;
-    const productName = boardStore ? '解鎖所有畫板' : '永久移除全螢幕廣告';
-    buy.textContent = boardStore && purchased ? '已解鎖所有畫板' : price && !purchased ? `${productName} ${price}` : productName;
+    const productName = boardStore ? t('解鎖所有畫板') : t('永久移除全螢幕廣告');
+    buy.textContent = boardStore && purchased ? t('已解鎖所有畫板') : price && !purchased ? `${productName} ${price}` : productName;
     byId('purchase-scope').hidden = entitlement === 'legacyPurchased';
     pinSettings.hidden = !deviceAuth;
     pinSettings.disabled = busy;
-    pinSettings.textContent = hasPIN ? '更改家長 PIN' : '設定家長 PIN';
+    pinSettings.textContent = hasPIN ? t('更改家長 PIN') : t('設定家長 PIN');
     pinRemove.hidden = !deviceAuth || !hasPIN;
     pinRemove.disabled = busy;
     drawingFormatControls.hidden = !canUseAdTests;
@@ -314,7 +315,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   async function updatePIN(remove) {
     const session = parentSession;
     if (busy || controls.hidden || !canUseParentTools(session)) return;
-    if (remove && !await prompt('移除額外家長 PIN？', '每次開啟大人幫手仍需完成家長驗證題。', '移除 PIN')) return;
+    if (remove && !await prompt(t('移除額外家長 PIN？'), t('每次開啟大人幫手仍需完成家長驗證題。'), t('移除 PIN'))) return;
     if (busy || controls.hidden || !canUseParentTools(session)) return;
     busy = true;
     renderPurchaseControls();
@@ -323,7 +324,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
       if (!isCurrent(session)) return;
       if (result.status === 'saved') {
         hasPIN = result.hasPIN;
-        authStatus.textContent = hasPIN ? '家長 PIN 已儲存。' : '已移除額外 PIN，家長驗證題仍啟用。';
+        authStatus.textContent = hasPIN ? t('家長 PIN 已儲存。') : t('已移除額外 PIN，家長驗證題仍啟用。');
       } else if (result.status !== 'cancelled') authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
     } catch {
       if (isCurrent(session)) authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
@@ -345,9 +346,9 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
       if (result.interstitialTestMode !== mode) throw new Error('Test mode was not set');
       interstitialMode = mode;
       if (mode !== 'removed') ads.preparePaperAd().catch(() => {});
-      if (isCurrent(session)) interstitialStatus.textContent = '已切換。回到畫布換一張不同的畫板即可測試。';
+      if (isCurrent(session)) interstitialStatus.textContent = t('已切換。回到畫布換一張不同的畫板即可測試。');
     } catch {
-      if (isCurrent(session)) interstitialStatus.textContent = '無法切換，請重新開啟廣告與購買。';
+      if (isCurrent(session)) interstitialStatus.textContent = t('無法切換，請重新開啟廣告與購買。');
     } finally {
       busy = false;
       renderPurchaseControls();
@@ -412,12 +413,12 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
     authStatus.textContent = '';
     interstitialStatus.textContent = '';
     try {
-      if (!deviceAuth && !await prompt('開啟廣告與購買？', '請由大人操作購買或恢復購買。', '繼續')) return;
+      if (!deviceAuth && !await prompt(t('開啟廣告與購買？'), t('請由大人操作購買或恢復購買。'), t('繼續'))) return;
       if (!canUseParentTools(session)) return;
       controls.hidden = false;
       settings.hidden = true;
       if (!deviceAuth) settingsTimer = setTimeout(closeControls, 120_000);
-      purchaseStatus.textContent = '正在連線到商店…';
+      purchaseStatus.textContent = t('正在連線到商店…');
       if (boardStore) controls.scrollIntoView?.({block: 'nearest'});
       await runStoreAction('getState');
     } finally {
@@ -430,10 +431,10 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
     purchasePrivacy.hidden = false;
     settings.hidden = false;
     if (boardStore) {
-      settings.textContent = '畫板與購買';
-      controls.setAttribute('aria-label', '畫板與購買');
-      byId('purchase-scope').textContent = '一次購買，永久解鎖所有畫板。';
-      purchasePrivacy.textContent = '家長可以在「畫板與購買」購買或恢復購買。Apple 處理付款，App 使用商店回傳的交易資訊確認畫板解鎖權益。';
+      settings.textContent = t('畫板與購買');
+      controls.setAttribute('aria-label', t('畫板與購買'));
+      byId('purchase-scope').textContent = t('一次購買，永久解鎖所有畫板。');
+      purchasePrivacy.textContent = t('家長可以在「畫板與購買」購買或恢復購買。Apple 處理付款，App 使用商店回傳的交易資訊確認畫板解鎖權益。');
     }
     settings.onclick = openPurchaseSettings;
     buy.onclick = () => runStoreAction('purchase');

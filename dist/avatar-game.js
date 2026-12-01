@@ -1,3 +1,4 @@
+import {t, english} from './language.js';
 import {AVATAR_W, AVATAR_H, AVATAR_RAINBOW, drawAvatar, drawWardrobeItem, itemById, restoreOutfit, wardrobe} from './avatar-art.js';
 import {createAvatarPainting} from './avatar-paint.js';
 import {createAvatarStickers, restoreAvatarStickers} from './avatar-stickers.js';
@@ -15,8 +16,8 @@ const IDLE_DELAY = 3000;
 const practiceStroke = {x: 85, y: 77, width: 70, height: 54};
 const DEFAULT_BACKGROUND = '#fff8eb';
 const people = ['boy', 'girl'];
-const colors = [['莓果紅','#ef7790'], ['芒果黃','#edb247'], ['薄荷綠','#4faf85'], ['海水藍','#4b9dc6'], ['芋頭紫','#9873cf'], ['奶油白',DEFAULT_BACKGROUND]];
-const brushColors = [...colors, ['彩虹色', AVATAR_RAINBOW]];
+const colors = [[t('莓果紅'),'#ef7790'], [t('芒果黃'),'#edb247'], [t('薄荷綠'),'#4faf85'], [t('海水藍'),'#4b9dc6'], [t('芋頭紫'),'#9873cf'], [t('奶油白'),DEFAULT_BACKGROUND]];
+const brushColors = [...colors, [t('彩虹色'), AVATAR_RAINBOW]];
 const rainbowPreview = `linear-gradient(135deg,${RAINBOW_COLORS.join(',')})`;
 const colorSwatch = tone => tone === AVATAR_RAINBOW ? rainbowPreview : tone;
 const limit = (n, min, max) => Math.max(min, Math.min(n, max));
@@ -179,7 +180,7 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
   function save() {
     if (tutorialProfile) return;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch { status.textContent = '主角暫存空間不足，這次造型會先保留在畫面上。'; }
+    catch { status.textContent = t('主角暫存空間不足，這次造型會先保留在畫面上。'); }
   }
 
   function clearArtwork() {
@@ -278,7 +279,7 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
     cancelAnimationFrame(frameId);
     frameId = 0;
     idleStart = undefined;
-    portrait.setAttribute('aria-label', '主角畫布，用手指畫在主角身上');
+    portrait.setAttribute('aria-label', t('主角畫布，用手指畫在主角身上'));
     paintPortrait(portraitContext);
   }
 
@@ -287,7 +288,7 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
     if (!readyToAnimate() || reduced.matches) return;
     idleTimer = setTimeout(() => {
       if (!readyToAnimate()) return;
-      portrait.setAttribute('aria-label', '主角正在動，碰一下畫布繼續作畫');
+      portrait.setAttribute('aria-label', t('主角正在動，碰一下畫布繼續作畫'));
       frameId = requestAnimationFrame(idleFrame);
     }, IDLE_DELAY);
   }
@@ -320,7 +321,7 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
     unequip.disabled = !equipped;
     const locked = Boolean(selected && !collection.has(selected));
     fittingStatus.hidden = !locked;
-    fittingStatus.textContent = locked ? '這件可以試穿，從寶箱取得後就能裝備。' : '';
+    fittingStatus.textContent = locked ? t('這件可以試穿，從寶箱取得後就能裝備。') : '';
   }
 
   function renderCloset() {
@@ -336,8 +337,9 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
       button.dataset.item = piece.id;
       const locked = !collection.has(piece.id);
       button.toggleAttribute('data-locked', locked);
-      button.setAttribute('aria-label', locked ? `${piece.name}，未解鎖，可試穿` : piece.name);
-      button.append(itemIcon(itemById.get(piece.id)), piece.name);
+      const name = t(piece.name);
+      button.setAttribute('aria-label', locked ? (english ? `${name}, locked. Try it on.` : `${name}，未解鎖，可試穿`) : name);
+      button.append(itemIcon(itemById.get(piece.id)), name);
       button.onclick = () => {
         fittingOutfit[category.slot] = piece.id;
         updateFitting();
@@ -371,7 +373,7 @@ export function createGameAvatar({board, canInteract, onEditorChange, onAvatarCh
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.slot = group.slot;
-    button.setAttribute('aria-label', group.name);
+    button.setAttribute('aria-label', t(group.name));
     button.textContent = group.icon;
     button.onclick = () => { category = group; renderCloset(); };
     tabs.append(button);

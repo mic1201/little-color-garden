@@ -1,3 +1,4 @@
+import {english, t} from './language.js';
 const WHITE_EDGE = .08;
 const BLACK_EDGE = .92;
 const HUE_STOPS = [[255,0,0],[255,255,0],[0,255,0],[0,255,255],[0,0,255],[255,0,255],[255,0,0]];
@@ -23,9 +24,13 @@ export function spectrumColor({x,y}) {
 }
 
 export function spectrumName({x,y}) {
-  if (y<=WHITE_EDGE) return '白色';
-  if (y>=BLACK_EDGE) return '黑色';
+  if (y<=WHITE_EDGE) return t('白色');
+  if (y>=BLACK_EDGE) return t('黑色');
   const hue = HUE_NAMES[Math.round(clampSpectrum(x)*HUE_NAMES.length) % HUE_NAMES.length];
+  if (english) {
+    const englishHues = ['red','orange','yellow','lime','green','teal','cyan','sky blue','blue','purple','magenta','pink'];
+    return (y<.36 ? 'Light ' : y>.64 ? 'Dark ' : '') + englishHues[HUE_NAMES.indexOf(hue)];
+  }
   const tone = y<.36 ? '淺' : y>.64 ? '深' : '';
   return tone+hue+'色';
 }

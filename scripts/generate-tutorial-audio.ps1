@@ -1,24 +1,31 @@
 #Requires -Version 7.0
-$ErrorActionPreference = 'Stop'
+param([ValidateSet('zh-TW', 'en')][string]$Language = 'zh-TW')
 
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $metadata = node --input-type=module -e @"
-import { tutorialSteps, tutorialIntroText, tutorialCompleteText } from './dist/tutorial-steps.js';
-const lines = Object.fromEntries(Object.entries(tutorialSteps).map(([id, [, hint]]) => [id, hint]));
-process.stdout.write(JSON.stringify({ ...lines, intro: tutorialIntroText, complete: tutorialCompleteText }));
+import { tutorialSteps, tutorialIntroText, tutorialCompleteText, englishTutorialLines } from './dist/tutorial-steps.js';
+const chinese = Object.fromEntries(Object.entries(tutorialSteps).map(([id, [, hint]]) => [id, hint]));
+process.stdout.write(JSON.stringify('$Language' === 'en' ? englishTutorialLines : {
+    ...chinese, intro: tutorialIntroText, complete: tutorialCompleteText,
+}));
 "@
     if ($LASTEXITCODE) { throw 'Could not read tutorial captions.' }
     $lines = $metadata | ConvertFrom-Json -AsHashtable
-    $lines.undo = '點復原箭頭，把剛才填的顏色還原。'
-    $lines.save = '點作品圖片按鈕，完成練習。'
-    $lines.chest = '寶箱來囉！'
+    if ($Language -eq 'zh-TW') {
+        $lines.undo = '點復原箭頭，把剛才填的顏色還原。'
+        $lines.save = '點作品圖片按鈕，完成練習。'
+        $lines.chest = '寶箱來囉！'
+    }
 
-    $output = New-Item -ItemType Directory -Path 'dist/tutorial-audio' -Force
+    $folder = if ($Language -eq 'en') { 'dist/tutorial-audio/en' } else { 'dist/tutorial-audio' }
+    $output = New-Item -ItemType Directory -Path $folder -Force
     $voice = [System.Speech.Synthesis.SpeechSynthesizer]::new()
     try {
-        $voice.SelectVoice('Microsoft Hanhan Desktop')
+        $voiceName = if ($Language -eq 'en') { 'Microsoft Zira Desktop' } else { 'Microsoft Hanhan Desktop' }
+        $voice.SelectVoice($voiceName)
         # Raise pitch and formants together, with slower synthesis to keep the instructions clear.
         $voice.Rate = -1
         $sourceRate = 22050

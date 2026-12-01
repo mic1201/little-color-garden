@@ -1,3 +1,4 @@
+import {t, english} from './language.js';
 import {beginPaper, includePoint, ORIGINAL_PAPER, paperPoint, rasterSize} from './paper.js';
 import {createPaintProgress, REWARD_THRESHOLD} from './reward-progress.js';
 import {createMotionScene, drawMotionScene, fruitBiteCycle, motionFor, motionPartAt, transformSticker} from './reward-motion.js';
@@ -194,7 +195,9 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
 
   function updateCollectionDisplay() {
     const stickerCount = collected.filter(id => stickerById.has(id)).length;
-    collectionCount.textContent = avatar
+    collectionCount.textContent = english
+      ? (avatar ? `Collected stickers: ${stickerCount}. Outfits: ${collected.length - stickerCount}.` : `Collected stickers: ${stickerCount}.`)
+      : avatar
       ? `已收集 ${stickerCount} 件裝飾品、${collected.length - stickerCount} 件穿搭`
       : `已收集 ${stickerCount} 件裝飾品`;
     resetCollection.disabled = collected.length === 0;
@@ -216,7 +219,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
   function updatePlayback(playing) {
     playback.hidden = !canPlay();
     playback.toggleAttribute('data-playing', playing);
-    const label = playing ? '暫停動畫，繼續作畫' : '播放動畫';
+    const label = playing ? t('暫停動畫，繼續作畫') : t('播放動畫');
     playback.setAttribute('aria-label', label);
     playback.title = label;
   }
@@ -239,12 +242,12 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     celebration.hidden = true;
     if (flight.piece) {
       avatar.markReward(flight.piece.id);
-      status.textContent = `收集到${flight.piece.name}，可以到主角衣櫃穿上。`;
+      status.textContent = english ? `You got ${t(flight.piece.name)}! Try it on in the closet.` : `收集到${flight.piece.name}，可以到主角衣櫃穿上。`;
     } else {
       delete flight.item.dataset.arriving;
       flight.item.tabIndex = 0;
       if (tray.hidden) trayButton.dataset.new = '';
-      status.textContent = `收集到${stickerById.get(flight.id).name}，可以打開裝飾品拖到畫布。`;
+      status.textContent = english ? `You got ${t(stickerById.get(flight.id).name)}! Open the stickers to add it to your picture.` : `收集到${stickerById.get(flight.id).name}，可以打開裝飾品拖到畫布。`;
     }
     if (completed) flight.onComplete?.();
   }
@@ -339,7 +342,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     } catch {
       if (ticket !== generation) return;
       stop();
-      status.textContent = '動畫暫時無法播放，可以繼續作畫。';
+      status.textContent = t('動畫暫時無法播放，可以繼續作畫。');
       onComplete?.();
     }
   }
@@ -424,7 +427,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       hud.hidden = percent === null;
       if (percent === null) return;
       progress.textContent = `${percent}%`;
-      progress.setAttribute('aria-label', `圖案塗色進度 ${percent}%`);
+      progress.setAttribute('aria-label', english ? `Coloring progress: ${percent}%` : `圖案塗色進度 ${percent}%`);
       if (percent >= REWARD_THRESHOLD && !reward.completed) award();
     }, 65);
   }
@@ -455,14 +458,14 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
 
   function addSticker(id, point) {
     if (reward.stickers.length + testStickers.length >= MAX_PLACED) {
-      status.textContent = '這張畫的裝飾品滿了，移除一個就能再加。';
+      status.textContent = t('這張畫的裝飾品滿了，移除一個就能再加。');
       return;
     }
     const sticker = {id};
     const placements = testUnlocked ? testStickers : reward.stickers;
     placements.push(sticker);
     savePlacement(sticker, point);
-    status.textContent = `${stickerById.get(id).name}已放到畫布上。`;
+    status.textContent = english ? `${t(stickerById.get(id).name)} added to the picture.` : `${stickerById.get(id).name}已放到畫布上。`;
     return renderSticker(sticker);
   }
 
@@ -472,7 +475,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     placements.splice(placements.indexOf(sticker), 1);
     renderStickers();
     if (!testing) persist();
-    status.textContent = `${stickerById.get(sticker.id).name}${collected.includes(sticker.id) ? '已收回裝飾品欄' : '已從畫布移除'}。`;
+    status.textContent = english ? `${t(stickerById.get(sticker.id).name)} removed from the picture.` : `${stickerById.get(sticker.id).name}${collected.includes(sticker.id) ? '已收回裝飾品欄' : '已從畫布移除'}。`;
   }
 
   function startDrag(event, id, node, sticker) {
@@ -582,8 +585,8 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
 
   function addAvatarSticker(id, x, y) {
     const placed = avatar.decorations.add(id, x, y);
-    status.textContent = placed ? `${stickerById.get(id).name}已放到主角畫布上。`
-      : '主角畫布的裝飾品滿了，移除一個就能再加。';
+    status.textContent = placed ? (english ? `${t(stickerById.get(id).name)} added to the character canvas.` : `${stickerById.get(id).name}已放到主角畫布上。`)
+      : t('主角畫布的裝飾品滿了，移除一個就能再加。');
     return placed;
   }
 
@@ -592,8 +595,8 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     item.type = 'button';
     item.className = 'reward-item';
     item.dataset.sticker = id;
-    const name = stickerById.get(id).name;
-    item.setAttribute('aria-label', `${name}，${locked ? '未解鎖' : '拖放到畫布'}`);
+    const name = t(stickerById.get(id).name);
+    item.setAttribute('aria-label', english ? `${name}, ${locked ? 'locked' : 'drag onto the canvas'}` : `${name}，${locked ? '未解鎖' : '拖放到畫布'}`);
     item.innerHTML = stickerIcon(id);
     item.toggleAttribute('data-locked', locked);
     item.disabled = locked;
@@ -680,7 +683,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       renderInventory();
       renderStickers();
       updatePlayback(false);
-      status.textContent = testUnlocked ? '已開啟測試用全解鎖。' : '已回到正式遊玩。';
+      status.textContent = testUnlocked ? t('已開啟測試用全解鎖。') : t('已回到正式遊玩。');
       sync();
     };
   }
@@ -690,7 +693,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       stop();
       resumePending = true;
       scheduleResume();
-      status.textContent = '已回到原本的畫，現在可以繼續作畫。';
+      status.textContent = t('已回到原本的畫，現在可以繼續作畫。');
     } else {
       void play(true);
     }
@@ -700,7 +703,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     if (!tray.hidden) onTutorialAction?.('tray');
   };
   resetCollection.onclick = async () => {
-    const confirmed = await confirm('要重置裝飾品收藏嗎？', '重置後可用「還原收藏」取回這次移除的裝飾品。', '重置收藏');
+    const confirmed = await confirm(t('要重置裝飾品收藏嗎？'), t('重置後可用「還原收藏」取回這次移除的裝飾品。'), t('重置收藏'));
     if (!confirmed || !confirmed()) return;
     stop();
     collected = changeRewardCollection(state, false);
@@ -710,7 +713,7 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
     restoreCollection.focus();
   };
   restoreCollection.onclick = async () => {
-    const confirmed = await confirm('要還原裝飾品收藏嗎？', '將取回上次重置時移除的裝飾品。', '還原收藏');
+    const confirmed = await confirm(t('要還原裝飾品收藏嗎？'), t('將取回上次重置時移除的裝飾品。'), t('還原收藏'));
     if (!confirmed || !confirmed()) return;
     finishFlight();
     collected = changeRewardCollection(state, true);

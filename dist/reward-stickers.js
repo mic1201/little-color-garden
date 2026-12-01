@@ -1,3 +1,4 @@
+import {english, t} from './language.js';
 const pink = '#ff84ad';
 const blue = '#7bddeb';
 const gold = '#ffda69';
@@ -65,7 +66,7 @@ export function createPlacedSticker(id) {
   element.innerHTML = `<rect class="sticker-handle" width="64" height="64"/>${stickerArt(id)}`;
   element.setAttribute('tabindex', '0');
   element.setAttribute('role', 'button');
-  element.setAttribute('aria-label', `${stickerById.get(id).name}，可拖曳移動`);
+  element.setAttribute('aria-label', english ? `${t(stickerById.get(id).name)}, drag to move` : `${t(stickerById.get(id).name)}，可拖曳移動`);
   return element;
 }
 
