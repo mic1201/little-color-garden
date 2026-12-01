@@ -1,3 +1,4 @@
+import {english, t} from './language.js';
 const pink = '#ff84ad';
 const blue = '#7bddeb';
 const gold = '#ffda69';
@@ -57,6 +58,16 @@ export function stickerArt(id) {
 
 export function stickerIcon(id) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${stickerArt(id)}</svg>`;
+}
+
+export function createPlacedSticker(id) {
+  const element = document.createElementNS(SVG_NS, 'g');
+  element.classList.add('placed-sticker');
+  element.innerHTML = `<rect class="sticker-handle" width="64" height="64"/>${stickerArt(id)}`;
+  element.setAttribute('tabindex', '0');
+  element.setAttribute('role', 'button');
+  element.setAttribute('aria-label', english ? `${t(stickerById.get(id).name)}, drag to move` : `${t(stickerById.get(id).name)}，可拖曳移動`);
+  return element;
 }
 
 export function placedStickerArt(sticker) {

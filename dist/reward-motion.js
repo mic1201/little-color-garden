@@ -1,6 +1,8 @@
 import {backgroundColor, H, W} from './engine.js';
 import {fillPaint, PAPER_REGION} from './fills.js';
 import {paperMasks} from './paper-masks.js';
+import {islandMotion} from './island-motion.js';
+import {interactionArtwork, pictureActionTime} from './picture-interactions.js';
 
 const oscillate = (t, period) => Math.sin(t * 2 * Math.PI / period);
 const bounce = (t, period) => Math.max(0, oscillate(t, period)) ** 2;
@@ -47,22 +49,23 @@ const travelAndReturn = (t, period, reach) => {
   return reach * (ease(phase * 2) - ease((phase - .52) / .48));
 };
 
-const appleBiteTimes = [.82, 1.59, 2.34];
-const appleBites = [[802,400,54],[800,461,58],[802,519,55]];
-function appleCut(t) {
-  const phase = t % 5;
-  return phase < 4.15 ? appleBites.filter((_, index) => phase >= appleBiteTimes[index]) : [];
-}
+export const busDepartureTime = 3.15;
+export const fruitBiteTimes = [2.23, 3.23, 4.23];
+export const fruitBiteCycle = 6.25;
+export const fruitBites = {
+  'apple-clean': [[802,519,55],[800,461,58],[802,400,54]],
+  watermelon: [[694,314,50],[633,314,52],[572,314,50]]
+};
+const fruitReset = 5.45;
 
-function appleCrumbs(ctx, t) {
-  const phase = t % 5;
-  appleBites.forEach(([x, y], index) => {
-    const age = phase - appleBiteTimes[index];
+function fruitCrumbs(ctx, phase, bites) {
+  bites.forEach(([x, y], index) => {
+    const age = phase - fruitBiteTimes[index];
     if (age < 0 || age >= .62) return;
     ctx.globalAlpha = 1 - age / .62;
     for (let i = 0; i < 4; i++) {
       ctx.save();
-      ctx.translate(x - 33 + age * (62 + i * 23), y + (i - 1.5) * 10 - age * (104 - i * 18) + 146 * age * age);
+      ctx.translate(x - 20 + age * (62 + i * 23), y + (i - 1.5) * 10 - age * (104 - i * 18) + 146 * age * age);
       ctx.rotate(i + age * 6);
       ctx.fillStyle = i % 2 ? '#ffe3a3' : '#f3a78f';
       ctx.fillRect(-5, -4, 11 - i, 8);
@@ -70,6 +73,25 @@ function appleCrumbs(ctx, t) {
     }
   });
   ctx.globalAlpha = 1;
+}
+
+function fruitScene(pattern, rect, pivot) {
+  const bites = fruitBites[pattern];
+  return [{
+    rect,
+    pose(t) {
+      const phase = t % fruitBiteCycle;
+      const chew = fruitBiteTimes.reduce((total, start) => total + arc(interval(phase, start, start + .32)), 0);
+      const reset = arc(interval(phase, fruitReset, fruitReset + .55));
+      return {dy:-11 * chew - 26 * reset, scaleX:1 + .035 * chew,
+        scaleY:1 - .055 * chew + .045 * reset, pivot};
+    },
+    cut(t) {
+      const phase = t % fruitBiteCycle;
+      return phase < fruitReset ? bites.filter((_, index) => phase >= fruitBiteTimes[index]) : [];
+    },
+    detail: (ctx, t) => fruitCrumbs(ctx, t % fruitBiteCycle, bites)
+  }];
 }
 
 function bubbles(ctx, t, [x, y], count = 5) {
@@ -144,7 +166,7 @@ const scenes = {
       wave([239,137,758,833], t => {
         const phase = t % 4.9;
         const flight = ease((phase - .36) / 1.18) - ease((phase - 2.08) / 1.7);
-        return {dx: 3 * oscillate(t, .19) * (1 - flight), dy: -150 * flight, angle: -5 * flight, pivot: [500,608]};
+        return {dx: 3 * oscillate(t, .19) * (1 - flight), dy: -138 * flight, angle: -5 * flight, pivot: [500,608]};
       }),
       [[310,137],[700,137],[700,438],[758,459],[758,833],[239,833],[239,438],[310,420]]
     ),
@@ -165,7 +187,12 @@ const scenes = {
     })),
     detail: (ctx, t) => bubbles(ctx, t, [889,469])
   }],
-  'rabbit-clean': [wave([267,105,733,814], t => rabbitHop(t, 133, [500,793]))],
+  'rabbit-clean': [wave([267,105,733,814], t => {
+    const pose = rabbitHop(t, 133, [500,793]);
+    const [, pivotY] = pose.pivot;
+    const earHeight = pivotY - paperMasks['rabbit-clean'][0];
+    return {...pose, scaleY: Math.min(pose.scaleY, (pivotY + pose.dy - 8) / earHeight)};
+  })],
   'elephant-clean': [{
     rect: [144,186,854,786], axis: 'y',
     offset(y,t) {
@@ -188,19 +215,8 @@ const scenes = {
     offset: (x, t) => ({y: 34 * unit((500 - x) / 290) * bounce(t, 2.45)}),
     pose: t => ({dx: -23 * swell(t, 4.9), dy: -12 * bounce(t, .87)})
   }],
-  'apple-clean': [{
-    ...wave([197,102,806,778], t => {
-      const time = t % 5;
-      const chew = appleBiteTimes.reduce((total, start) => total + arc(interval(time, start, start + .32)), 0);
-      const reset = arc(interval(time, 4.15, 4.7));
-      return {dy: -11 * chew - 26 * reset, scaleX: 1 + .035 * chew, scaleY: 1 - .055 * chew + .045 * reset, pivot: [500,753]};
-    }),
-    cut: appleCut,
-    detail: appleCrumbs
-  }],
-  watermelon: [wave([162,303,840,806], t => ({
-    angle: 18 * oscillate(t, 3.35), dy: -32 * swell(t, 1.675), pivot: [500,739]
-  }))],
+  'apple-clean': fruitScene('apple-clean', [197,102,806,778], [500,753]),
+  watermelon: fruitScene('watermelon', [162,303,840,806], [500,739]),
   'princess-dress-clean': [{
     rect: [230,92,772,840], axis: 'y',
     offset: (y, t) => ({x: 27 * Math.sin(Math.PI * unit((y - 490) / 710)) * oscillate(t, 3.7)}),
@@ -210,14 +226,17 @@ const scenes = {
     ...wave([180,45,827,797], t => ({scaleY: 1 + .012 * swell(t, 4.7), pivot: [500,780]})),
     detail: litWindows([[292,504,33,47],[500,414,36,48],[708,504,33,47]])
   }],
-  'bus-clean': [wave([128,255,884,772], t => ({
-    dx: travelAndReturn(t, 4.4, 88), dy: -7 * bounce(t, .52), angle: .75 * oscillate(t, .52), pivot: [500,735]
-  }))],
-  sailboat: [wave([156,93,845,774], t => ({
-    dx: 25 * oscillate(t, 4.4), dy: -37 * swell(t, 2.2), angle: 11 * oscillate(t, 4.4), pivot: [500,679]
+  'bus-clean': [wave([128,255,884,772], t => {
+    const driving = Math.max(0, t - busDepartureTime);
+    return {dx:travelAndReturn(driving, 4.4, 88), dy:-7 * bounce(driving, .52),
+      angle:.75 * oscillate(driving, .52), pivot:[500,735]};
+  })],
+  sailboat: [wave([156,48,912,774], t => ({
+    dx: 25 * oscillate(t, 4.4), dy: -14 * swell(t, 2.2), angle: 6 * oscillate(t, 4.4), pivot: [500,679]
   }))],
   'parrot-cute-clean': [{
     rect: [279,91,721,727], axis: 'x',
+    fixedBelow:732,
     offset: (x,t) => ({y: -36 * unit((Math.abs(x - 500) - 90) / 120) * bounce(t,.59)}),
     pose: t => {
       const air = arc(interval(t % 4.1, .49, 2.97));
@@ -228,6 +247,7 @@ const scenes = {
     wave([334,207,665,741], t => rabbitHop(t, 70, [500,722])),
     cutout(wave([740,346,908,560], t => ({scaleX: 1 + .15 * swell(t, 4), scaleY: 1 + .1 * swell(t, 4), pivot: [828,550]})),
       [[740,346],[908,346],[908,560],[822,560],[822,537],[740,537]]),
+    wave([720,543,826,722], () => ({}))
   ],
   'ocean-friends-clean': [
     {...wave([270,230,759,535], t => ({dx: 43 * oscillate(t, 4.1), dy: -42 * swell(t, 4.1), angle: 8 * oscillate(t, 4.1), pivot: [500,410]})),
@@ -239,10 +259,11 @@ const scenes = {
     const nod = bounce(t, 2.65);
     return {dx: -29 * swell(t, 4.7), angle: -6 * nod, scaleY: 1 - .11 * nod, pivot: [519,687]};
   })],
-  'castle-garden-clean': [{
-    ...wave([185,104,815,686], t => ({scaleY: 1 + .012 * swell(t, 4.8), pivot: [500,673]})),
+  // The upper-right flag crosses a ray, so the sun moves with the castle.
+  'castle-garden-clean': [cutout({
+    ...wave([185,52,914,686], t => ({scaleY: 1 + .012 * swell(t, 4.8), pivot: [500,673]})),
     detail: litWindows([[287,504,26,41],[500,407,25,36],[713,504,26,41]])
-  }],
+  }, [[185,104],[729,104],[729,52],[914,52],[914,235],[815,235],[815,686],[185,686]])],
   'halloween-photo-v4-clean': [
     wave([720,288,891,461], t => ({
       dx: 26 * oscillate(t, 3.9), dy: -68 * swell(t, 3.9), scaleY: 1 - .12 * swell(t, 1.95), pivot: [792,380]
@@ -252,13 +273,26 @@ const scenes = {
   ]
 };
 
+const coordinatedScenes = Object.fromEntries(Object.entries(interactionArtwork).map(([id, rule]) => {
+  const parts = scenes[id] ?? islandMotion[id];
+  const visualTime = t => rule.time ? rule.time(pictureActionTime(t)) : t;
+  return [id, parts.map((part, index) => ({
+    ...part,
+    axis:rule.axis ?? part.axis,
+    pose: t => ({...part.pose?.(visualTime(t)), ...rule.pose?.(pictureActionTime(t), index)}),
+    offset: rule.axis === false ? undefined : rule.offset ? (position,t) => rule.offset(position,pictureActionTime(t))
+      : part.offset && ((position,t) => part.offset(position,visualTime(t))),
+    detail:rule.detail === false || !part.detail ? undefined : (ctx,t) => part.detail(ctx,visualTime(t))
+  }))];
+}));
+
 export function motionFor(pattern) {
   if (!paperMasks[pattern]) return [];
-  return scenes[pattern] ?? [dance([0,0,W,H], 3.2, 14, 14, 2, [500,620])];
+  return coordinatedScenes[pattern] ?? scenes[pattern] ?? islandMotion[pattern] ?? [dance([0,0,W,H], 3.2, 14, 14, 2, [500,620])];
 }
 
 const PIXELS = W * H;
-const INK_FOLLOW_THRESHOLD_PERCENT = 60;
+const STATIC_PART = 255;
 const WARP_PADDING = 64;
 let lastGeometry;
 
@@ -302,8 +336,8 @@ function visitComponents(mask, visit, width = W) {
   }
 }
 
-export function motionGeometry(pattern, parts) {
-  if (lastGeometry?.pattern === pattern && lastGeometry.parts === parts) return lastGeometry.owners;
+function getMotionGeometry(pattern, parts) {
+  if (lastGeometry?.pattern === pattern && lastGeometry.parts === parts) return lastGeometry;
   const [top, rows] = paperMasks[pattern] ?? [0, []];
   const mask = new Uint8Array(PIXELS);
   for (const [i, row] of rows.entries()) {
@@ -312,7 +346,7 @@ export function motionGeometry(pattern, parts) {
   }
 
   const owners = new Uint8Array(PIXELS);
-  if (!parts.length) return owners;
+  if (!parts.length) return {owners};
   const coverage = new Uint32Array(parts.length);
   visitComponents(mask, (pixels, length) => {
     coverage.fill(0);
@@ -323,14 +357,18 @@ export function motionGeometry(pattern, parts) {
       if (part !== -1) coverage[part]++;
     }
     const winner = coverage.indexOf(Math.max(...coverage));
-    const owner = coverage[winner] * 2 > length ? winner + 1 : 255;
-    for (let i = 0; i < length; i++) owners[pixels[i]] = owner;
+    const owner = coverage[winner] * 2 > length ? winner + 1 : STATIC_PART;
+    const fixedBelow = parts[winner].fixedBelow ?? H;
+    for (let i = 0; i < length; i++) {
+      const pixel = pixels[i];
+      owners[pixel] = pixel >= fixedBelow * W ? STATIC_PART : owner;
+    }
   });
-  // 255 marks a static component. Padding can take empty edge pixels only.
+  // Padding can take empty edge pixels only, leaving static art intact.
   const padded = owners.slice();
   for (let i = 0; i < PIXELS; i++) {
     const owner = owners[i];
-    if (!owner || owner === 255) continue;
+    if (!owner || owner === STATIC_PART) continue;
     const x = i % W;
     for (let dy = -W; dy <= W; dy += W) {
       const from = x ? -1 : 0;
@@ -341,9 +379,13 @@ export function motionGeometry(pattern, parts) {
       }
     }
   }
-  for (let i = 0; i < PIXELS; i++) if (padded[i] === 255) padded[i] = 0;
   lastGeometry = {pattern, parts, owners: padded};
-  return padded;
+  return lastGeometry;
+}
+
+export function motionGeometry(pattern, parts) {
+  const geometry = getMotionGeometry(pattern, parts);
+  return geometry.moving ??= geometry.owners.map(owner => owner === STATIC_PART ? 0 : owner);
 }
 
 export function motionPartAt(pattern, parts, {x, y}) {
@@ -360,12 +402,18 @@ export function inkMotionOwners(rgba, geometry, width = W) {
     coverage.fill(0);
     let winner = 0;
     for (let i = 0; i < length; i++) {
-      const part = geometry[pixels[i]];
+      const pixel = pixels[i];
+      const part = geometry[pixel];
+      if (part === STATIC_PART) continue;
+      owners[pixel] = part;
       if (part && ++coverage[part] > coverage[winner]) winner = part;
     }
-    // Background pixels count toward the component size.
-    if (coverage[winner] * 100 <= length * INK_FOLLOW_THRESHOLD_PERCENT) return;
-    for (let i = 0; i < length; i++) owners[pixels[i]] = winner;
+    // Carry attached overflow to avoid cutting an outline-shaped hole in a brush mark.
+    if (!winner) return;
+    for (let i = 0; i < length; i++) {
+      const pixel = pixels[i];
+      if (!geometry[pixel]) owners[pixel] = winner;
+    }
   }, width);
   return owners;
 }
@@ -398,7 +446,7 @@ function rasterPaths(owners, count, width, height) {
     const row = y * width;
     for (let x = 0; x < width;) {
       const owner = owners[row + x];
-      if (!owner) {
+      if (!owner || owner === STATIC_PART) {
         x++;
         continue;
       }
@@ -447,7 +495,7 @@ function addBackdrop(context, state, {area, sx, sy}) {
 export function createMotionScene(state, art, parts) {
   const {width, height} = art.paper;
   const raster = {area: art.area, width, height, sx: width / art.area.width, sy: height / art.area.height};
-  const geometry = projectGeometry(motionGeometry(state.pattern, parts), raster);
+  const geometry = projectGeometry(getMotionGeometry(state.pattern, parts).owners, raster);
   const masks = rasterPaths(geometry, parts.length, width, height);
   const hasInk = state.strokes.some(stroke => stroke.tool !== 'eraser');
   const inkMasks = hasInk ? rasterPaths(inkMotionOwners(art.ink.getContext('2d').getImageData(0, 0, width, height).data, geometry, width), parts.length, width, height) : null;
@@ -467,7 +515,7 @@ export function createMotionScene(state, art, parts) {
     const inkMask = inkMasks?.layers[i];
     let bounds = mask.bounds;
     if (inkMask) {
-      // The whole assigned ink component can extend beyond the silhouette.
+      // Assigned ink can extend beyond the silhouette.
       colors.clip(inkMask.path);
       colors.drawImage(art.ink, 0, 0);
       bounds = bounds.map((edge, j) => (j < 2 ? Math.min : Math.max)(edge, inkMask.bounds[j]));
@@ -605,8 +653,8 @@ function drawPart(context, part, image, time, raster) {
 export function drawMotionScene(context, scene, time) {
   const {raster} = scene;
   drawLayer(context, scene.base, raster);
-  for (const part of scene.layers) drawPart(context, part, part.colors, time, raster);
   if (scene.stillInk) drawLayer(context, scene.stillInk, raster);
+  for (const part of scene.layers) drawPart(context, part, part.colors, time, raster);
   drawLayer(context, scene.outline, raster);
   for (const part of scene.layers) drawPart(context, part, part.outline, time, raster);
 }
