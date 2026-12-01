@@ -667,6 +667,7 @@ const tutorialHint = $('#tutorial-hint');
 const tutorialOpen = $('#tutorial-open');
 const tutorialStop = $('#tutorial-stop');
 const tutorialSpotlight = $('#tutorial-spotlight');
+const tutorialGesture = $('#tutorial-gesture');
 const tutorialVoice = $('#tutorial-voice');
 $('#tutorial-intro-hint').textContent = english ? englishTutorialLines.intro : tutorialIntroText;
 let tutorialVoiceRequest;
@@ -700,9 +701,12 @@ window.addEventListener('pagehide', stopTutorialVoice);
 
 const tutorialStrokeArea = {x: 90, y: 568, width: 240, height: 155};
 const tutorialFillRegions = {'fill-apple': '2', 'fill-leaf': '1'};
-// Use the same scanlines for the visible opening and the bucket's hit test.
-const tutorialFillMasks = new Map(getFillRegions(tutorialPaper).map(({id, spans}) => [
-  id, spans.map(([y, left, right]) => `M${left} ${y}h${right - left}v1H${left}Z`).join(''),
+// Use the bucket's region data for the spotlight and its tap cue.
+const tutorialFillGuides = new Map(getFillRegions(tutorialPaper).map(({id, spans, seeds}) => [
+  id, {
+    mask: spans.map(([y, left, right]) => `M${left} ${y}h${right - left}v1H${left}Z`).join(''),
+    point: seeds[0],
+  },
 ]));
 let tutorialDialog, tutorialTarget;
 const tutorialLocked = [];
@@ -747,14 +751,51 @@ function insideTutorialCanvas(x, y) {
   return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
 }
 
+function positionTutorialGesture(rect, fillGuide) {
+  tutorialGesture.toggleAttribute('hidden', !tutorialTarget);
+  if (!tutorialTarget) return;
+
+  const {innerWidth, innerHeight} = window;
+  const movingSticker = tutorialStep === 'avatar-move-star';
+  let x = rect.x + rect.width * .75;
+  let y = rect.bottom > innerHeight - 34 ? rect.y + rect.height * .2 : rect.y + rect.height * .76;
+  let dx = 0;
+  let dy = 0;
+  if (fillGuide) {
+    const [fillX, fillY] = fillGuide.point;
+    ({x, y} = tutorialCanvasRect({x: fillX, y: fillY, width: 0, height: 0}));
+  } else if (tutorialStep === 'stroke' || tutorialStep === 'avatar-stroke') {
+    x = rect.x + rect.width * .2;
+    y = rect.y + rect.height * .42;
+    dx = rect.width * .6;
+    dy = rect.height * .16;
+  } else if (movingSticker) {
+    x = rect.x + rect.width / 2;
+    y = rect.y + rect.height / 2;
+    dx = Math.min(64, innerWidth / 6) * (x > innerWidth / 2 ? -1 : 1);
+    dy = y > innerHeight * .6 ? -36 : 36;
+  }
+
+  tutorialGesture.dataset.gesture = dx ? 'drag' : 'tap';
+  tutorialGesture.setAttribute('transform', `translate(${x} ${y})`);
+  tutorialGesture.style.setProperty('--gesture-x', `${dx}px`);
+  tutorialGesture.style.setProperty('--gesture-y', `${dy}px`);
+  const dragGuide = tutorialGesture.querySelector('.tutorial-drag-guide');
+  dragGuide.toggleAttribute('hidden', !movingSticker);
+  if (movingSticker) dragGuide.setAttribute('d', `M0 0L${dx} ${dy}`);
+  const flipX = Math.max(x, x + dx) > innerWidth - 30 ? -1 : 1;
+  const flipY = Math.max(y, y + dy) > innerHeight - 34 ? -1 : 1;
+  tutorialGesture.querySelector('.tutorial-gesture-hand path').setAttribute('transform', `scale(${flipX} ${flipY})`);
+}
+
 function positionTutorialSpotlight() {
   if (!tutorial) return;
-  const region = tutorialFillRegions[tutorialStep];
+  const fillGuide = tutorialFillGuides.get(tutorialFillRegions[tutorialStep]);
   const mask = tutorialSpotlight.querySelector('[data-spotlight-region]');
-  mask.toggleAttribute('hidden', !region);
-  if (region) {
+  mask.toggleAttribute('hidden', !fillGuide);
+  if (fillGuide) {
     const {x, y, width, height} = tutorialCanvasRect({x: 0, y: 0, width: 1, height: 1});
-    mask.setAttribute('d', tutorialFillMasks.get(region));
+    mask.setAttribute('d', fillGuide.mask);
     mask.setAttribute('transform', `translate(${x} ${y}) scale(${width} ${height})`);
   }
   const rect = tutorialStep === 'avatar-stroke' ? avatar.tutorialStrokeRect()
@@ -763,11 +804,12 @@ function positionTutorialSpotlight() {
   const radius = tutorialTarget === canvas ? 0 : 12;
   for (const selector of ['[data-spotlight-hole]', '[data-spotlight-outline]']) {
     const shape = tutorialSpotlight.querySelector(selector);
-    shape.toggleAttribute('hidden', Boolean(region));
-    if (region) continue;
+    shape.toggleAttribute('hidden', Boolean(fillGuide));
+    if (fillGuide) continue;
     for (const name of ['x', 'y', 'width', 'height']) shape.setAttribute(name, rect[name]);
     shape.setAttribute('rx', radius);
   }
+  positionTutorialGesture(rect, fillGuide);
 }
 
 let tutorialOffered = false;

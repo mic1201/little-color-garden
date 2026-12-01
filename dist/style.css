@@ -693,7 +693,10 @@ p { line-height: 1.62; }
 #avatar-fitting { width: auto; height: clamp(130px, 22dvh, 206px); max-width: 100%; object-fit: contain; }
 #avatar-change, .avatar-equip-actions button { min-height: 44px; padding-inline: 12px; border: 1px solid var(--tool-border); border-radius: 11px; background: #f4f0e7; }
 .avatar-equip-actions { display: flex; gap: 7px; margin-top: 10px; }
-#avatar-equip { background: #e1ecdf; }
+.avatar-equip-actions button { display: grid; place-items: center; min-width: 44px; padding-inline: 8px; }
+.avatar-equip-actions svg { width: 28px; height: 28px; }
+#avatar-equip { background: #e1ecdf; color: #2f6044; }
+#avatar-unequip { color: #684c3b; }
 #avatar-fitting-status { margin: 6px 0 0; color: #566257; font-size: 13px; }
 @media (orientation: landscape) {
   .avatar-wardrobe-body { grid-template-columns: minmax(115px, 1fr) minmax(0, 2fr); }
@@ -766,6 +769,37 @@ p { line-height: 1.62; }
   inset: 0;
   width: 100%;
   height: 100%;
+}
+#tutorial-gesture {
+  filter: drop-shadow(0 0 1px #fffdeb) drop-shadow(0 2px 2px #17251d66);
+}
+.tutorial-tap-ring, .tutorial-drag-guide {
+  fill: none;
+  stroke: #2c533d;
+  stroke-width: 2.5;
+}
+.tutorial-drag-guide { stroke-dasharray: 3 5; stroke-linecap: round; }
+.tutorial-gesture-hand path {
+  fill: #fff9e7;
+  stroke: #2c533d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+#tutorial-gesture[data-gesture="drag"] .tutorial-tap-ring { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-tap-ring { animation: tutorial-tap 1.5s ease-out infinite; }
+  [data-gesture="drag"] .tutorial-gesture-hand { animation: tutorial-drag 1.9s ease-in-out infinite; }
+}
+@keyframes tutorial-tap {
+  0%, 15% { transform: scale(.65); opacity: 1; }
+  70%, 100% { transform: scale(1.65); opacity: .1; }
+}
+@keyframes tutorial-drag {
+  0%, 18% { transform: translate(0, 0); opacity: 1; }
+  65%, 78% { transform: translate(var(--gesture-x), var(--gesture-y)); opacity: 1; }
+  88% { transform: translate(var(--gesture-x), var(--gesture-y)); opacity: 0; }
+  89% { transform: translate(0, 0); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 1; }
 }
 [data-tutorial] .tutorial-bar { position: relative; z-index: 101; }
 [data-tutorial-dialog]::backdrop { background: transparent; backdrop-filter: none; }
