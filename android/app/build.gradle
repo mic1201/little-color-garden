@@ -36,8 +36,8 @@ android {
         applicationId "tw.mic1201.littlecolorgarden"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 22
-        versionName "1.2.3"
+        versionCode 23
+        versionName "1.2.4"
         resValue 'string', 'play_billing_public_key', adValue('playBillingPublicKey')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
