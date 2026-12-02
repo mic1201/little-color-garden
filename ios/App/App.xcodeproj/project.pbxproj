@@ -33,6 +33,8 @@
 		A1249C67013F4E3AB220051A /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		A1249C67013F4E3AB2200007 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A1249C67013F4E3AB2200006 /* GoogleMobileAds */; };
 		A1249C67013F4E3AB2200009 /* PaperTestAdsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1249C67013F4E3AB2200008 /* PaperTestAdsPlugin.swift */; };
+		AE236DE903FE49358000000B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AE236DE903FE493580000008 /* InfoPlist.strings */; };
+		AE236DE903FE49358000000C /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AE236DE903FE493580000008 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +56,8 @@
 		A1249C67013F4E3AB2200001 /* AdMobTest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AdMobTest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1249C67013F4E3AB2200008 /* PaperTestAdsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTestAdsPlugin.swift; sourceTree = "<group>"; };
 		A1249C67013F4E3AB220000A /* AdMobTestInfo.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = AdMobTestInfo.plist; sourceTree = "<group>"; };
+		AE236DE903FE493580000009 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		AE236DE903FE49358000000A /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +112,7 @@
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
+				AE236DE903FE493580000008 /* InfoPlist.strings */,
 				A1249C67013F4E3AB220000A /* AdMobTestInfo.plist */,
 				A1249C67013F4E3AB2200008 /* PaperTestAdsPlugin.swift */,
 				AE236DE903FE493580000002 /* PrivacyInfo.xcprivacy */,
@@ -181,6 +186,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hant",
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -210,6 +216,7 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				AE236DE903FE49358000000B /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,6 +231,7 @@
 				A1249C67013F4E3AB2200518 /* capacitor.config.json in Resources */,
 				A1249C67013F4E3AB2200519 /* Main.storyboard in Resources */,
 				A1249C67013F4E3AB220051A /* config.xml in Resources */,
+				AE236DE903FE49358000000C /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -270,6 +278,15 @@
 				504EC3111FED79650016851F /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		AE236DE903FE493580000008 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AE236DE903FE493580000009 /* en */,
+				AE236DE903FE49358000000A /* zh-Hant */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -390,14 +407,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 21;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = AJA7MGY5V5;
+				CURRENT_PROJECT_VERSION = 25;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = tw.mic1201.littlecolorgarden;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -412,14 +430,15 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 21;
+				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = AJA7MGY5V5;
+				CURRENT_PROJECT_VERSION = 25;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				PRODUCT_BUNDLE_IDENTIFIER = tw.mic1201.littlecolorgarden;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -435,14 +454,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = AJA7MGY5V5;
-				CURRENT_PROJECT_VERSION = 15;
+				CURRENT_PROJECT_VERSION = 23;
 				INFOPLIST_FILE = App/AdMobTestInfo.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.3;
+				MARKETING_VERSION = 1.2.4;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = tw.mic1201.littlecolorgarden.adtest;
 				PRODUCT_NAME = "$(TARGET_NAME)";

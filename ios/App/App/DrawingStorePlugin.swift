@@ -88,14 +88,19 @@ final class DrawingStorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func authorizeParent(_ call: CAPPluginCall) {
         Task { @MainActor in
-            let result = await parentAuthorization.authorize(from: bridge?.viewController)
+            let result = await parentAuthorization.authorize(
+                from: bridge?.viewController, language: .init(call.getString("language"))
+            )
             call.resolve(result)
         }
     }
 
     @objc func configureParentPIN(_ call: CAPPluginCall) {
         Task { @MainActor in
-            let result = await parentAuthorization.configure(remove: call.getBool("remove") ?? false, from: bridge?.viewController)
+            let result = await parentAuthorization.configure(
+                remove: call.getBool("remove") ?? false, from: bridge?.viewController,
+                language: .init(call.getString("language"))
+            )
             call.resolve(result)
         }
     }

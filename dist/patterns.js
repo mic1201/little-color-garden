@@ -27,7 +27,7 @@ const originalPatterns=[
 const versions = originalPatterns.map(pattern => [...revisedPatterns(pattern).reverse(), pattern]);
 export const patterns = versions.flat();
 export const freeBoardIds = Object.freeze([
-  'blank', 'cat-clean', 'rainbow-clean', 'dinosaur-clean', 'rocket-clean', 'whale-clean',
+  'blank', 'cat-clean', 'rainbow-clean', 'dinosaur-clean', 'rocket-clean', 'whale-clean', 'apple-clean',
 ]);
 const visibleIds = new Set(versions.map(([latest]) => latest.id).filter(id => id !== 'parrot'));
 

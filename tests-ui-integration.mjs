@@ -400,10 +400,18 @@ await new Promise(setImmediate);
 assert.equal(checkedAccess, 1);
 assert.equal(checkedPrice, 0);
 const availableIosBoards = get('#patterns').children;
+const tutorialApple = availableIosBoards.find(button => button.dataset.id === 'apple-clean');
 const premium = availableIosBoards.find(button => button.dataset.id === 'island-turtle-clean');
-assert.equal(availableIosBoards.filter(button => button.attrs['data-locked'] === 'true').length, 23);
+assert.equal(availableIosBoards.filter(button => button.attrs['data-locked'] === 'true').length, 22);
 assert.equal(premium.attrs['data-locked'], 'true');
 assert.equal(availableIosBoards.find(button => button.dataset.id === 'whale-clean').attrs['data-locked'], 'false');
+assert.equal(tutorialApple.attrs['data-locked'], 'false');
+
+get('#pattern-open').onclick();
+tutorialApple.onclick();
+assert.equal(get('#locked-board-dialog').open, false);
+assert(get('#confirm-dialog').open, 'opening the free tutorial apple in normal mode still protects current artwork');
+get('#cancel').onclick();
 
 get('#pattern-open').onclick();
 premium.onclick();

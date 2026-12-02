@@ -242,12 +242,12 @@ const iosStore = {
   async addListener(event, listener) {
     return store.addListener(event, listener);
   },
-  authorizeParent(...args) {
-    assert.equal(args.length, 0);
+  authorizeParent(options) {
+    assert.deepEqual(options, {language: 'zh-TW'});
     return new Promise((resolve) => { finishAuthorization = resolve; });
   },
   configureParentPIN(options) {
-    assert.deepEqual(Object.keys(options), ['remove']);
+    assert.deepEqual(options, {remove: options.remove, language: 'zh-TW'});
     if (options.remove) return Promise.resolve({status: 'saved', hasPIN: false});
     return new Promise((resolve) => { finishPINSetup = resolve; });
   },
@@ -285,7 +285,7 @@ assert.equal(iosControls.hidden, true);
 assert.equal(lockRequests, 1);
 
 const readsBeforeGate = storeReads;
-const wrongAnswer = iosActions.openParent();
+const failedDeviceAuth = iosActions.openParent();
 assert.equal(await iosActions.confirm('分享作品？'), false);
 const linkClick = new Event('click', {cancelable: true});
 Object.defineProperty(linkClick, 'target', {value: {closest: (selector) => selector === 'a[href]'}});
@@ -293,9 +293,15 @@ assert.equal(iosTools.dispatchEvent(linkClick), false, 'external links cannot ac
 await iosSettings.onclick();
 await ios('restore-purchases').onclick();
 assert.equal(storeReads, readsBeforeGate);
-finishAuthorization({status: 'incorrectAnswer'});
-await wrongAnswer;
-assert.match(ios('parent-gate-status').textContent, /答案不正確/);
+finishAuthorization({status: 'authenticationFailed'});
+await failedDeviceAuth;
+assert.match(ios('parent-gate-status').textContent, /裝置驗證未通過/);
+assert.equal(iosTools.hidden, true);
+
+const passcodeMissing = ios('parent-gate-retry').onclick();
+finishAuthorization({status: 'passcodeNotSet'});
+await passcodeMissing;
+assert.match(ios('parent-gate-status').textContent, /啟用裝置密碼/);
 assert.equal(iosTools.hidden, true);
 
 const cancelledGate = ios('parent-gate-retry').onclick();
@@ -373,7 +379,7 @@ const removingPIN = ios('parent-pin-remove').onclick();
 submitConfirmation(ios);
 await removingPIN;
 assert.equal(ios('parent-pin-remove').hidden, true);
-assert.match(ios('parent-auth-status').textContent, /家長驗證題仍啟用/);
+assert.match(ios('parent-auth-status').textContent, /裝置驗證仍啟用/);
 const tap = (type, clientX, clientY) => iosParent.dispatchEvent(Object.assign(
   new Event(type), {clientX, clientY}
 ));

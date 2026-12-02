@@ -1,9 +1,22 @@
 import Foundation
+import LocalAuthentication
 import Security
 import UIKit
 
 @MainActor
 final class ParentPurchaseAuthorization {
+    enum Language {
+        case traditionalChinese, english
+
+        init(_ preference: String?) {
+            self = preference == "en" ? .english : .traditionalChinese
+        }
+
+        func text(_ chinese: String, _ english: String) -> String {
+            self == .english ? english : chinese
+        }
+    }
+
     private struct PINRecord: Codable {
         let pin: String
         var failedAttempts = 0
@@ -19,7 +32,7 @@ final class ParentPurchaseAuthorization {
         kSecAttrService as String: "tw.mic1201.littlecolorgarden.parent",
         kSecAttrAccount as String: "purchase-pin",
     ]
-    private var authorizationAttempt: UUID?
+    private var authenticationContext: LAContext?
     private var inputPrompt: (alert: UIAlertController, result: CheckedContinuation<[String]?, Never>)?
     private var session: UUID?
     private var expiresAt: TimeInterval = 0
@@ -32,22 +45,27 @@ final class ParentPurchaseAuthorization {
 
     func lock() {
         session = nil
-        authorizationAttempt = nil
+        let context = authenticationContext
+        authenticationContext = nil
+        context?.invalidate()
         if let alert = inputPrompt?.alert {
             alert.dismiss(animated: false)
             finishInput(alert, values: nil)
         }
     }
 
-    func authorize(from presenter: UIViewController?) async -> [String: Any] {
-        guard UIApplication.shared.applicationState == .active, authorizationAttempt == nil, inputPrompt == nil else {
+    func authorize(from presenter: UIViewController?, language: Language) async -> [String: Any] {
+        guard UIApplication.shared.applicationState == .active,
+              authenticationContext == nil, inputPrompt == nil else {
             return ["status": "cancelled"]
         }
         session = nil
-        let attempt = UUID()
-        authorizationAttempt = attempt
+        let context = LAContext()
+        context.localizedCancelTitle = language.text("取消", "Cancel")
+        authenticationContext = context
         defer {
-            if authorizationAttempt == attempt { authorizationAttempt = nil }
+            if authenticationContext === context { authenticationContext = nil }
+            context.invalidate()
         }
         do {
             var pinRecord = try loadPIN()
@@ -56,23 +74,30 @@ final class ParentPurchaseAuthorization {
                 pinRecord?.lockedUntil = nil
                 pinRecord?.failedAttempts = 0
             }
-            let left = Int.random(in: 12...89)
-            let right = Int.random(in: 12...89)
-            let answer = String(left * right)
-            let hasPIN = pinRecord != nil
-            let fields = [("答案 / Answer", false)] + (hasPIN ? [("家長 PIN / Parent PIN", true)] : [])
-            guard let values = await requestInput(
-                from: presenter, title: "家長驗證 / Parent Gate",
-                message: "請家長輸入計算結果。\nGrown-ups, enter the result.\n\n\(left) × \(right) = ?",
-                fields: fields, submitTitle: "驗證 / Verify", canSubmit: { values in
-                    Self.validNumber(values[0], digits: 3...4) && (!hasPIN || Self.validPIN(values[1]))
-                }
-            ), authorizationAttempt == attempt, UIApplication.shared.applicationState == .active else {
+
+            let policy = LAPolicy.deviceOwnerAuthentication
+            var policyError: NSError?
+            guard context.canEvaluatePolicy(policy, error: &policyError) else {
+                return authenticationFailure(policyError)
+            }
+            let reason = language.text("請家長驗證身分以開啟大人幫手。", "Verify your identity to open Grown-up Help.")
+            let authenticated = try await context.evaluatePolicy(policy, localizedReason: reason)
+            guard authenticationContext === context, UIApplication.shared.applicationState != .background else {
                 return ["status": "cancelled"]
             }
-            guard values[0] == answer else { return ["status": "incorrectAnswer"] }
+            guard authenticated else { return ["status": "authenticationFailed"] }
+
             if var record = pinRecord {
-                guard values[1] == record.pin else {
+                guard let values = await requestInput(
+                    from: presenter, title: language.text("家長 PIN", "Parent PIN"),
+                    message: language.text("請輸入設定的 6 位數家長 PIN。", "Enter the 6-digit Parent PIN."),
+                    fields: [language.text("家長 PIN", "Parent PIN")],
+                    submitTitle: language.text("驗證", "Verify"), language: language,
+                    canSubmit: { Self.validPIN($0[0]) }
+                ), authenticationContext === context, UIApplication.shared.applicationState == .active else {
+                    return ["status": "cancelled"]
+                }
+                guard values[0] == record.pin else {
                     record.failedAttempts += 1
                     if record.failedAttempts >= 5 { record.lockedUntil = Date().addingTimeInterval(60) }
                     try savePIN(record)
@@ -82,13 +107,23 @@ final class ParentPurchaseAuthorization {
             }
             session = UUID()
             expiresAt = ProcessInfo.processInfo.systemUptime + 120
-            return ["status": "authorized", "hasPIN": hasPIN]
+            return ["status": "authorized", "hasPIN": pinRecord != nil]
         } catch {
-            return ["status": "unavailable"]
+            guard authenticationContext === context else { return ["status": "cancelled"] }
+            return authenticationFailure(error)
         }
     }
 
-    func configure(remove: Bool, from presenter: UIViewController?) async -> [String: Any] {
+    private func authenticationFailure(_ error: Error?) -> [String: Any] {
+        switch (error as? LAError)?.code {
+        case .userCancel, .systemCancel, .appCancel: return ["status": "cancelled"]
+        case .passcodeNotSet: return ["status": "passcodeNotSet"]
+        case .authenticationFailed: return ["status": "authenticationFailed"]
+        default: return ["status": "unavailable"]
+        }
+    }
+
+    func configure(remove: Bool, from presenter: UIViewController?, language: Language) async -> [String: Any] {
         guard let authorizedSession = currentSession, inputPrompt == nil else { return ["status": "cancelled"] }
         do {
             if remove {
@@ -97,11 +132,18 @@ final class ParentPurchaseAuthorization {
                     throw KeychainError.unavailable
                 }
             } else {
-                let title = try loadPIN() == nil ? "設定家長 PIN" : "更改家長 PIN"
+                let title = try loadPIN() == nil
+                    ? language.text("設定家長 PIN", "Set Parent PIN")
+                    : language.text("更改家長 PIN", "Change Parent PIN")
                 guard let values = await requestInput(
                     from: presenter, title: title,
-                    message: "請輸入並確認 6 位數 PIN。設定後，家長需完成驗證題並輸入此 PIN。",
-                    fields: [("新家長 PIN", true), ("再次輸入家長 PIN", true)], submitTitle: "儲存 PIN",
+                    message: language.text(
+                        "請輸入並確認 6 位數 PIN。設定後，家長需完成裝置驗證並輸入此 PIN。",
+                        "Enter and confirm a 6-digit PIN. Verify with your device and enter this PIN to open Grown-up Help."
+                    ),
+                    fields: [language.text("新家長 PIN", "New Parent PIN"),
+                             language.text("再次輸入家長 PIN", "Confirm Parent PIN")],
+                    submitTitle: language.text("儲存 PIN", "Save PIN"), language: language,
                     canSubmit: { Self.validPIN($0[0]) && $0[0] == $0[1] }
                 ),
                       currentSession == authorizedSession else { return ["status": "cancelled"] }
@@ -115,21 +157,21 @@ final class ParentPurchaseAuthorization {
 
     private func requestInput(
         from presenter: UIViewController?, title: String, message: String,
-        fields: [(label: String, secure: Bool)], submitTitle: String,
+        fields: [String], submitTitle: String, language: Language,
         canSubmit: @escaping ([String]) -> Bool
     ) async -> [String]? {
         guard let presenter, presenter.viewIfLoaded?.window != nil,
               presenter.presentedViewController == nil else { return nil }
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        for fieldConfig in fields {
+        for label in fields {
             alert.addTextField { field in
-                field.placeholder = fieldConfig.label
-                field.accessibilityLabel = fieldConfig.label
+                field.placeholder = label
+                field.accessibilityLabel = label
                 field.keyboardType = .numberPad
-                field.isSecureTextEntry = fieldConfig.secure
+                field.isSecureTextEntry = true
             }
         }
-        alert.addAction(UIAlertAction(title: "取消", style: .cancel) { [weak self, weak alert] _ in
+        alert.addAction(UIAlertAction(title: language.text("取消", "Cancel"), style: .cancel) { [weak self, weak alert] _ in
             self?.finishInput(alert, values: nil)
         })
         let submit = UIAlertAction(title: submitTitle, style: .default) { [weak self, weak alert] _ in
@@ -159,12 +201,8 @@ final class ParentPurchaseAuthorization {
         prompt.result.resume(returning: values)
     }
 
-    private static func validNumber(_ value: String, digits: ClosedRange<Int>) -> Bool {
-        digits.contains(value.utf8.count) && value.utf8.allSatisfy { (48...57).contains($0) }
-    }
-
     private static func validPIN(_ pin: String) -> Bool {
-        validNumber(pin, digits: 6...6)
+        pin.utf8.count == 6 && pin.utf8.allSatisfy { (48...57).contains($0) }
     }
 
     private func loadPIN() throws -> PINRecord? {

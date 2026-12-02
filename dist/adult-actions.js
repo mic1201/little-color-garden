@@ -1,4 +1,4 @@
-import {t} from './language.js';
+import {language, t} from './language.js';
 const PURCHASE_STATUS = {
   purchased: t('全螢幕廣告已永久移除。'),
   legacyPurchased: t('廣告已永久移除。'),
@@ -9,7 +9,8 @@ const PURCHASE_STATUS = {
 };
 
 const PARENT_AUTH_STATUS = {
-  incorrectAnswer: t('答案不正確，請家長再試一次。'),
+  authenticationFailed: t('裝置驗證未通過，請家長再試一次。'),
+  passcodeNotSet: t('請先在系統設定啟用裝置密碼，再完成家長驗證。'),
   invalidPIN: t('家長 PIN 不正確，請再試一次。'),
   locked: t('輸入錯誤次數過多，請稍後再試。'),
   unavailable: t('目前無法完成家長驗證，請稍後再試。'),
@@ -241,7 +242,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
     gateRetry.disabled = true;
     gateStatus.textContent = '';
     try {
-      const result = await store?.authorizeParent();
+      const result = await store?.authorizeParent({language});
       if (!isCurrent(session)) return;
       if (result?.status !== 'authorized') {
         gateStatus.textContent = PARENT_AUTH_STATUS[result?.status ?? 'unavailable'] ?? '';
@@ -315,16 +316,16 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   async function updatePIN(remove) {
     const session = parentSession;
     if (busy || controls.hidden || !canUseParentTools(session)) return;
-    if (remove && !await prompt(t('移除額外家長 PIN？'), t('每次開啟大人幫手仍需完成家長驗證題。'), t('移除 PIN'))) return;
+    if (remove && !await prompt(t('移除額外家長 PIN？'), t('每次開啟大人幫手仍需完成裝置驗證。'), t('移除 PIN'))) return;
     if (busy || controls.hidden || !canUseParentTools(session)) return;
     busy = true;
     renderPurchaseControls();
     try {
-      const result = await store.configureParentPIN({remove});
+      const result = await store.configureParentPIN({remove, language});
       if (!isCurrent(session)) return;
       if (result.status === 'saved') {
         hasPIN = result.hasPIN;
-        authStatus.textContent = hasPIN ? t('家長 PIN 已儲存。') : t('已移除額外 PIN，家長驗證題仍啟用。');
+        authStatus.textContent = hasPIN ? t('家長 PIN 已儲存。') : t('已移除額外 PIN，裝置驗證仍啟用。');
       } else if (result.status !== 'cancelled') authStatus.textContent = PARENT_AUTH_STATUS.unavailable;
     } catch {
       if (isCurrent(session)) authStatus.textContent = PARENT_AUTH_STATUS.unavailable;

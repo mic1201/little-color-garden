@@ -901,6 +901,7 @@ function startTutorial() {
   size = 20;
   rainbow = false;
   state = {version: 1, pattern: 'blank', strokes: []};
+  updatePatternLocks();
   history = [];
   redo = [];
   tutorialStop.hidden = false;
@@ -919,6 +920,7 @@ function endTutorial(completed = true) {
   avatar?.endTutorial(earnedHat ? tutorialHat : undefined);
   ({state, history, redo, tool, color, colorPosition, size, rainbow, patternCategory} = tutorial);
   tutorial = tutorialStep = undefined;
+  updatePatternLocks();
   delete app.dataset.tutorial;
   unlockTutorialControls();
   tutorialTarget?.removeAttribute('data-tutorial-target');
