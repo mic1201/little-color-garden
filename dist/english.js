@@ -32,6 +32,7 @@ export const englishText = {
   "一起練習畫畫": "Let's practice drawing",
   "先自己畫": "Draw on my own",
   "開始教學": "Start tutorial",
+  "教學語音由 AI 生成。": "Tutorial voice is AI-generated.",
   "我的衣櫃": "My Closet",
   "關閉主角衣櫃": "Close character closet",
   "主角試穿預覽": "Outfit preview",

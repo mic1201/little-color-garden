@@ -865,7 +865,8 @@ function showTutorialStep(step, dialog) {
   const [selector, hint] = tutorialSteps[step];
   tutorialTarget = selector ? $(selector) : null;
   tutorialTarget?.setAttribute('data-tutorial-target', '');
-  tutorialHint.textContent = english ? englishTutorialLines[step] : hint;
+  const prompt = english ? englishTutorialLines[step] : hint;
+  tutorialHint.textContent = step === 'paper' ? `${prompt} ${t('教學語音由 AI 生成。')}` : prompt;
   speakTutorial(step);
   (dialog ?? $('.tutorial-bar')).append(tutorialHint, tutorialStop);
   (dialog ?? app).append(tutorialSpotlight);
