@@ -31,8 +31,18 @@ try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(
 let view={...ORIGINAL_PAPER};
 let history=[...(state.fills||[]).map(fill=>({kind:'fill',region:fill.region,before:null,after:fill})),...state.strokes.map(stroke=>({kind:'stroke',stroke}))];
 const liveInk=document.createElement('canvas');liveInk.width=W;liveInk.height=H;const liveInkCtx=liveInk.getContext('2d');
-const filled=document.createElement('canvas');filled.width=W;filled.height=H;const filledCtx=filled.getContext('2d');
-const committed=document.createElement('canvas');committed.width=W;committed.height=H;const committedCtx=committed.getContext('2d');let dirty=true;
+const androidCanvasOptions = globalThis.Capacitor?.getPlatform?.() === 'android'
+  ? { willReadFrequently: true }
+  : undefined;
+const filled = document.createElement('canvas');
+filled.width = W;
+filled.height = H;
+const filledCtx = filled.getContext('2d', androidCanvasOptions);
+const committed = document.createElement('canvas');
+committed.width = W;
+committed.height = H;
+const committedCtx = committed.getContext('2d', androidCanvasOptions);
+let dirty = true;
 function updateOverlays(){ $('#outline').innerHTML=paperMarkup(outlineMarkup(state.pattern),view) }
 function paintInk(target,layer,area,preview=false,strokes=state.strokes){beginPaper(target,layer,area);for(const stroke of strokes)drawStroke(target,stroke);if(preview&&active)drawStroke(target,active);target.setTransform(1,0,0,1,0,0)}
 function render(){frame=0;$('#board').style.background=backgroundColor(state);if(dirty){beginPaper(filledCtx,filled,view);drawFills(filledCtx,state,view);filledCtx.setTransform(1,0,0,1,0,0);paintInk(committedCtx,committed,view);dirty=false}ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(filled,0,0);if(active){liveInkCtx.setTransform(1,0,0,1,0,0);liveInkCtx.clearRect(0,0,liveInk.width,liveInk.height);liveInkCtx.drawImage(committed,0,0);liveInkCtx.setTransform(liveInk.width/view.width,0,0,liveInk.height/view.height,-view.x*liveInk.width/view.width,-view.y*liveInk.height/view.height);drawStroke(liveInkCtx,active);liveInkCtx.setTransform(1,0,0,1,0,0);ctx.drawImage(liveInk,0,0)}else ctx.drawImage(committed,0,0);$('#welcome').hidden=state.pattern!=='blank'||state.strokes.length>0||!!state.fills?.length||!!active;$('#welcome').style.display=$('#welcome').hidden?'none':'';$('#undo').disabled=!history.length;$('#redo').disabled=!redo.length}
