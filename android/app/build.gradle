@@ -36,8 +36,8 @@ android {
         applicationId "tw.mic1201.littlecolorgarden"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 23
-        versionName "1.2.4"
+        versionCode 25
+        versionName "1.2.5"
         resValue 'string', 'play_billing_public_key', adValue('playBillingPublicKey')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -68,8 +68,9 @@ android {
                 resValue 'string', 'admob_interstitial_id', releaseInterstitialId
                 resValue 'string', 'admob_test_entitlement', ''
             }
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     sourceSets {
