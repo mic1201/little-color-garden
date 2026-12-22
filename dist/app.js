@@ -412,6 +412,9 @@ exportButton.onclick = async () => {
   const panel = $('#export-preview');
   try {
     const png = await createArtworkPng();
+    if (!avatar?.editing && (state.strokes.some(s => s.tool !== 'eraser') || state.fills?.length)) {
+      adultActions.completedArtwork();
+    }
     if (exportUrl) URL.revokeObjectURL(exportUrl);
     exportUrl = URL.createObjectURL(png);
     const preview = document.createElement('img');
@@ -1002,6 +1005,7 @@ if (document.createElementNS) {
   }
   const testTools = nativeApp && window.Capacitor.isPluginAvailable?.('LocalTestTools') === true;
   rewards = createRewards({board, ink: canvas, getState: () => state, canCelebrate: () => !tutorial && pointer === null && !avatar?.editing,
+    onArtworkCompleted: adultActions.completedArtwork,
     motionArtwork, save, avatar, testTools, confirm: adultActions.confirm,
     canRemoveAvatarSticker: () => tutorialStep !== 'avatar-move-star',
     onTutorialAction(action, id) {

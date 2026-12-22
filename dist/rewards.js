@@ -127,7 +127,7 @@ function ghostAt({x, y}, scale = 1) {
   return `translate(${x - 28}px,${y - 28}px) scale(${scale})`;
 }
 
-export function createRewards({board, ink, getState, motionArtwork, canCelebrate, save, avatar, testTools = false, confirm, onTutorialAction, canRemoveAvatarSticker = () => true}) {
+export function createRewards({onArtworkCompleted, board, ink, getState, motionArtwork, canCelebrate, save, avatar, testTools = false, confirm, onTutorialAction, canRemoveAvatarSticker = () => true}) {
   const hud = board.querySelector('#reward-hud');
   const progress = board.querySelector('#reward-progress');
   const playback = board.querySelector('#reward-playback');
@@ -428,7 +428,10 @@ export function createRewards({board, ink, getState, motionArtwork, canCelebrate
       if (percent === null) return;
       progress.textContent = `${percent}%`;
       progress.setAttribute('aria-label', english ? `Coloring progress: ${percent}%` : `圖案塗色進度 ${percent}%`);
-      if (percent >= REWARD_THRESHOLD && !reward.completed) award();
+      if (percent >= REWARD_THRESHOLD && !reward.completed) {
+        award();
+        onArtworkCompleted?.();
+      }
     }, 65);
   }
 

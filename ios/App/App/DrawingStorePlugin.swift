@@ -12,6 +12,7 @@ final class DrawingStorePlugin: CAPPlugin, CAPBridgedPlugin {
             CAPPluginMethod(name: "getBoardAccess", returnType: CAPPluginReturnPromise),
             CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
             CAPPluginMethod(name: "restore", returnType: CAPPluginReturnPromise),
+            CAPPluginMethod(name: "review", returnType: CAPPluginReturnPromise),
             CAPPluginMethod(name: "authorizeParent", returnType: CAPPluginReturnPromise),
             CAPPluginMethod(name: "configureParentPIN", returnType: CAPPluginReturnPromise),
             CAPPluginMethod(name: "lockParent", returnType: CAPPluginReturnPromise),
@@ -84,6 +85,32 @@ final class DrawingStorePlugin: CAPPlugin, CAPBridgedPlugin {
         updates?.cancel()
         if let foregroundObserver { NotificationCenter.default.removeObserver(foregroundObserver) }
         if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
+    }
+
+    @objc func review(_ call: CAPPluginCall) {
+        Task { @MainActor [weak self] in
+            guard let self, self.parentAuthorization.currentSession != nil,
+                  Bundle.main.bundleIdentifier == "tw.mic1201.littlecolorgarden",
+                  let scene = self.bridge?.viewController?.view.window?.windowScene,
+                  scene.activationState == .foregroundActive else {
+                call.resolve(["ok": false])
+                return
+            }
+            if call.getBool("manual") == true {
+                guard let url = URL(string: "https://apps.apple.com/app/id6836619018?action=write-review") else {
+                    call.resolve(["ok": false])
+                    return
+                }
+                UIApplication.shared.open(url, options: [:]) { call.resolve(["ok": $0]) }
+            } else {
+                if #available(iOS 16, *) {
+                    AppStore.requestReview(in: scene)
+                } else {
+                    SKStoreReviewController.requestReview(in: scene)
+                }
+                call.resolve(["ok": true])
+            }
+        }
     }
 
     @objc func authorizeParent(_ call: CAPPluginCall) {

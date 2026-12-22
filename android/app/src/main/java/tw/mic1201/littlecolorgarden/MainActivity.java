@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
             registerPlugin(LocalTestTools.class);
         }
         AdMobTest.register(this);
+        registerPlugin(ParentReviewsPlugin.class);
         WebView webView = findViewById(R.id.webview);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         super.load();

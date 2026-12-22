@@ -1,4 +1,8 @@
 export const englishText = {
+  "家長回饋（需驗證）": "Parent feedback (verification required)",
+  "前往商店評分": "Rate this app",
+  "暫時無法開啟商店。": "Unable to open the store.",
+  "請先設定裝置螢幕鎖定並完成家長驗證。": "Set up a screen lock and verify as a parent first.",
   "大大的畫布，小小的想像。適合平板的簡單畫畫與塗色小天地。": "A little drawing and coloring garden for big imaginations.",
   "小小畫畫花園": "Little Color Garden",
   "跳過教學": "Skip tutorial",

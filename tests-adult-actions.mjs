@@ -6,6 +6,7 @@ class Element extends EventTarget {
   hidden = true;
   open = false;
   focus() {}
+  setAttribute(key, value) { this[key] = value; }
   getBoundingClientRect() { return {left: 8, top: 60, right: 308, bottom: 128, width: 300, height: 68}; }
   showModal() { this.open = true; }
   close() {
@@ -417,3 +418,67 @@ assert.equal(iosTools.hidden, true);
 assert.equal(stillEligible(), false, 'a prepared share must stop if the app backgrounds');
 
 console.log('PASS mandatory iOS parent gate, sharing and links, optional PIN, purchase, restore and ads.');
+
+// Review controls never open on the child's canvas or bypass verification.
+{
+  const doc = createDocument();
+  const find = id => doc.querySelector('#' + id);
+  const calls = [];
+  let allow = false;
+  const bridge = {
+    verify: async () => ({ok: allow}),
+    lock: async () => {},
+    review: async ({manual}) => { calls.push(manual); return {ok:true}; },
+  };
+  const actions = setupAdultActions(doc, {
+    getPlatform: () => 'android',
+    isPluginAvailable: key => key === 'ParentReviews',
+    Plugins: {ParentReviews: bridge},
+  });
+  await actions.openParent();
+  assert.equal(find('rate-app').hidden, true);
+  await find('feedback-gate').onclick();
+  assert.equal(find('rate-app').hidden, true);
+  allow = true;
+  await find('feedback-gate').onclick();
+  assert.equal(find('rate-app').hidden, false);
+  await find('rate-app').onclick();
+  find('parent-dialog').close();
+  await find('rate-app').onclick();
+  assert.equal(find('rate-app').hidden, true);
+  assert.deepEqual(calls, [true]);
+}
+{
+  const doc = createDocument();
+  const find = id => doc.querySelector('#' + id);
+  const calls = [];
+  let allow = false;
+  let saved = JSON.stringify({first: Date.now() - 86400000});
+  globalThis.window = {localStorage: {getItem: () => saved, setItem: (_, v) => {saved = v;}}};
+  const store = {
+    authorizeParent: async () => ({status: allow ? 'authorized' : 'cancelled'}),
+    addListener: () => {}, lockParent: async () => {},
+    getBoardAccess: async () => ({entitlement: 'notPurchased'}),
+    review: async ({manual}) => {calls.push(manual); return {ok:true};},
+  };
+  const actions = setupAdultActions(doc, {
+    getPlatform: () => 'ios',
+    isPluginAvailable: key => key === 'DrawingStore',
+    Plugins: {DrawingStore: store},
+  });
+  actions.completedArtwork();
+  await actions.openParent();
+  assert.deepEqual(calls, []);
+  assert.equal(find('rate-app').hidden, true);
+  allow = true;
+  await actions.openParent();
+  assert.deepEqual(calls, [false]);
+  find('parent-dialog').close();
+  await actions.openParent();
+  assert.equal(find('rate-app').hidden, false);
+  await find('rate-app').onclick();
+  assert.deepEqual(calls, [false, true]);
+  find('parent-dialog').close();
+  delete globalThis.window;
+}
+console.log('PASS verified parent review controls for iOS and Android');

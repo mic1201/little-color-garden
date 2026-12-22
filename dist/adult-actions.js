@@ -1,3 +1,4 @@
+import {reviewPolicy} from './app-reviews.js';
 import {language, t} from './language.js';
 const PURCHASE_STATUS = {
   purchased: t('全螢幕廣告已永久移除。'),
@@ -175,6 +176,61 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   let parentSession = 0;
   let pressedBackdrop = false;
 
+  const reviewBridge = deviceAuth ? (legacyTestAds ? null : store)
+    : capacitor?.isPluginAvailable('ParentReviews') && !androidTest ? capacitor.Plugins.ParentReviews : null;
+  const reviews = reviewBridge && reviewPolicy(() => window.localStorage);
+  const feedbackGate = byId('feedback-gate');
+  const rate = byId('rate-app');
+  const reviewStatus = byId('review-status');
+  let reviewTimer;
+  let feedbackAuthorized = false;
+  function lockFeedback() {
+    clearTimeout(reviewTimer);
+    feedbackAuthorized = false;
+    rate.hidden = true;
+    feedbackGate.hidden = !reviews || deviceAuth;
+    reviewStatus.hidden = true;
+    if (reviews && !deviceAuth) reviewBridge.lock().catch(() => {});
+  }
+  function feedbackError(message) {
+    reviewStatus.hidden = false;
+    reviewStatus.textContent = message;
+  }
+  function showFeedback(auto) {
+    if (!reviews || !isCurrent(parentSession)) return;
+    const session = parentSession;
+    feedbackAuthorized = true;
+    feedbackGate.hidden = true;
+    rate.hidden = false;
+    reviewStatus.hidden = true;
+    const active = () => feedbackAuthorized && canUseParentTools(session);
+    const send = options => reviewBridge.review(options);
+    rate.onclick = async () => {
+      if (!await reviews.run(true, active, send) && active()) {
+        feedbackError(t('暫時無法開啟商店。'));
+      }
+    };
+    if (!deviceAuth) reviewTimer = setTimeout(lockFeedback, 115000);
+    if (auto) void reviews.run(false, active, send);
+  }
+  if (reviews && !deviceAuth) {
+    feedbackGate.hidden = false;
+    feedbackGate.onclick = async () => {
+      if (feedbackGate.disabled || !parent.open) return;
+      feedbackGate.disabled = true;
+      try {
+        const verified = await reviewBridge.verify({language});
+        // The Android system credential screen may temporarily hide the WebView.
+        if (document.hidden) await new Promise(resolve =>
+          document.addEventListener('visibilitychange', resolve, {once: true}));
+        if (!parent.open) return;
+        if (verified.ok) showFeedback(true);
+        else feedbackError(t('請先設定裝置螢幕鎖定並完成家長驗證。'));
+      } catch { feedbackError(t('目前無法完成家長驗證，請稍後再試。')); }
+      finally { feedbackGate.disabled = false; }
+    };
+  }
+
   function isParentBackdrop(event) {
     if (event.target !== parent) return false;
     const {left, top, right, bottom} = parent.getBoundingClientRect();
@@ -254,6 +310,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
       parentTools.hidden = false;
       settingsTimer = setTimeout(() => parent.close(), 120_000);
       onParentAuthorized?.();
+      showFeedback(!openPurchasesAfterGate);
       if (openPurchasesAfterGate) {
         openPurchasesAfterGate = false;
         return openPurchaseSettings();
@@ -298,6 +355,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   function closeControls() {
     pressedBackdrop = false;
     parentSession++;
+    if (!feedbackGate.disabled) lockFeedback();
     finishPrompt();
     clearTimeout(settingsTimer);
     controls.hidden = true;
@@ -459,6 +517,7 @@ export function setupAdultActions(document, capacitor, onBoardAccessChanged, onP
   return {
     confirm,
     openParent,
+    completedArtwork: () => reviews?.completed(),
     hasLockedBoards: () => boardStore && entitlement !== 'purchased',
     openBoardPurchase() {
       if (boardStore) return openParent(true);
